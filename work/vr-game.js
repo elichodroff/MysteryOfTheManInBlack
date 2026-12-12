@@ -216,7 +216,7 @@ const gearItems = {
   tacticalGloves: { slot: "socks", name: "Tactical gloves", need: 1, price: 10, bonus: 1, about: "Hard knuckle guards for a strong grip", color: 0x23251f },
   kneePads: { slot: "socks", name: "Knee & elbow pads", need: 3, price: 25, bonus: 1, about: "Hard pads so you can dive and roll", color: 0x2e3328 }
 };
-const prefs = { graphics: "auto", custom: { ...customDefault }, character: "amin", outfit: "trail", weapon: "netherite", unlocked: 0, coins: 0, owned: ["none"], armor: "none", gear: {}, loadout: { s1: "knife", s2: "glock", s3: "ak", s4: "sniper" }, slot: "s3", mouseAim: true, tanks: 0, sound: { master: 80, music: 45, guns: 80, monsters: 85, effects: 70, muted: false } };
+const prefs = { graphics: "auto", custom: { ...customDefault }, character: "amin", outfit: "trail", weapon: "netherite", unlocked: 0, coins: 0, owned: ["none"], armor: "none", gear: {}, loadout: { s1: "knife", s2: "glock", s3: "ak", s4: "sniper" }, slot: "s3", mouseAim: true, tanks: 0, cheats: {}, sound: { master: 80, music: 45, guns: 80, monsters: 85, effects: 70, muted: false } };
 try {
   const previous = JSON.parse(localStorage.getItem("mountain-vr-v1")) || {};
   if (Object.hasOwn(characters, previous.character)) prefs.character = previous.character;
@@ -229,6 +229,7 @@ try {
   }
   if (typeof previous.mouseAim === "boolean") prefs.mouseAim = previous.mouseAim;
   if (Number.isInteger(previous.tanks)) prefs.tanks = clamp(previous.tanks, 0, 99);
+  if (previous.cheats && typeof previous.cheats === "object") prefs.cheats = { coins: previous.cheats.coins === true, tank: previous.cheats.tank === true, coinsBefore: Number(previous.cheats.coinsBefore) || 0 };
   if (loadoutSlots[previous.slot]) prefs.slot = previous.slot;
   if (previous.sound && typeof previous.sound === "object") {
     for (const key of ["master", "music", "guns", "monsters", "effects"]) if (Number.isFinite(previous.sound[key])) prefs.sound[key] = clamp(previous.sound[key], 0, 100);
@@ -3811,7 +3812,7 @@ function updateShop() {
         () => { prefs.gear[slot] = key; updateGear(); },
         () => { delete prefs.gear[slot]; updateGear(); }))));
   }
-  blocks.unshift(tankShopBlock());
+  if (prefs.cheats.tank) blocks.unshift(tankShopBlock());
   $("shopList").replaceChildren(...blocks);
 }
 function tankShopBlock() {
@@ -5228,6 +5229,7 @@ function buildTank() {
 function toggleTank() {
   if (phase !== "playing") return;
   if (tank) { leaveTank("You climbed out of the tank."); return; }
+  if (!prefs.cheats.tank) return;
   if (prefs.tanks < 1) { tell("No tank. Buy one in the Armor shop for " + TANK_PRICE + " coins."); return; }
   prefs.tanks--;
   save();
@@ -5301,7 +5303,7 @@ function updateTankUi() {
     $("tankFill").style.width = tank.hp / tank.maxHp * 100 + "%";
     $("tankText").textContent = "Tank " + tank.hp + "/" + tank.maxHp + " · " + Math.ceil(tank.left) + "s";
   }
-  button.hidden = !tank && prefs.tanks < 1;
+  button.hidden = !tank && (prefs.tanks < 1 || !prefs.cheats.tank);
   button.firstChild.textContent = tank ? "Exit tank" : "Tank ×" + prefs.tanks;
 }
 // Explosions: a fireball, a flash and smoke.
@@ -5880,6 +5882,74 @@ $("dodgeButton").addEventListener("pointerdown", event => { event.preventDefault
 $("sneakButton").addEventListener("click", () => setSneak(!sneaking));
 $("attack").addEventListener("click", () => attack());
 $("tankButton").addEventListener("click", toggleTank);
+// ---------- Secret cheat codes ----------
+// Tap the big title on the home screen 5 times fast, then type a code.
+//   MANINBLACK: unlimited coins + every level unlocked
+//   BIGTANK:    the battle tank shows up in the Armor shop
+// Type a code again to turn it off.
+const UNLIMITED = 999999;
+let titleTaps = [];
+function cheatTap() {
+  const now = performance.now();
+  titleTaps = titleTaps.filter(t => now - t < 2000);
+  titleTaps.push(now);
+  if (titleTaps.length < 5) return;
+  titleTaps = [];
+  const box = $("cheatBox");
+  box.hidden = false;
+  $("cheatMessage").textContent = "";
+  $("cheatInput").value = "";
+  $("cheatInput").focus();
+  sfx.click();
+}
+function useCheat(event) {
+  event.preventDefault();
+  const code = $("cheatInput").value.toUpperCase().replace(/[^A-Z]/g, "");
+  const say = (text, good) => {
+    const note = $("cheatMessage");
+    note.textContent = text;
+    note.className = good ? "good" : "bad";
+    if (!good) { $("cheatBox").classList.remove("shake"); void $("cheatBox").offsetWidth; $("cheatBox").classList.add("shake"); }
+  };
+  if (code === "MANINBLACK") {
+    prefs.cheats.coins = !prefs.cheats.coins;
+    if (prefs.cheats.coins) {
+      prefs.cheats.coinsBefore = prefs.coins;
+      prefs.coins = UNLIMITED;
+      prefs.unlocked = levels.length - 1;
+      say("✓ Code accepted! Unlimited coins and every level unlocked.", true);
+      sfx.diamond();
+    } else {
+      prefs.coins = prefs.cheats.coinsBefore || 0;
+      say("Cheat off. Your coins are back to " + prefs.coins + ".", true);
+    }
+  } else if (code === "BIGTANK") {
+    prefs.cheats.tank = !prefs.cheats.tank;
+    say(prefs.cheats.tank ? "✓ Code accepted! The battle tank is in the Armor shop." : "Cheat off. No more tanks.", true);
+    if (prefs.cheats.tank) sfx.diamond();
+  } else {
+    say("Wrong code.", false);
+    sfx.empty();
+    return;
+  }
+  $("cheatInput").value = "";
+  save();
+  updateLevels();
+  updateGear();
+  $("coinTop").textContent = prefs.coins;
+}
+// unlimited coins: spend all you want, they fill right back up
+setInterval(() => {
+  if (!prefs.cheats?.coins || prefs.coins >= UNLIMITED) return;
+  prefs.coins = UNLIMITED;
+  save();
+  $("coinTop").textContent = prefs.coins;
+  if (phase === "playing") updateHud(); else updateShop();
+}, 400);
+$("homeTitle").addEventListener("click", cheatTap);
+$("cheatForm").addEventListener("submit", useCheat);
+$("cheatClose").addEventListener("click", () => { $("cheatBox").hidden = true; });
+
 $("attack").addEventListener("pointerdown", event => {
   event.currentTarget.setPointerCapture(event.pointerId);
   attackHeld = true;
