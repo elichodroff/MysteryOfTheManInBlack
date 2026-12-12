@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#100e0d">
+<title>The Mystery of the Man in Black · Level 1</title>
+<style>
+:root{color-scheme:dark;--ink:#f1eadc;--dim:#bcb2a1;--gold:#f0be77;--line:#78695265;--panel:#151411e8;font:16px system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:#100e0d;color:var(--ink)}[hidden]{display:none!important}h1,h2,p{margin:0}
+button{font:inherit;cursor:pointer;color:inherit;border:1px solid var(--line);background:#221e18;border-radius:5px;padding:10px 14px;min-height:42px;touch-action:manipulation}
+button:hover{border-color:var(--gold);background:#34291d}button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}button:disabled{cursor:default;opacity:.55}
+button[aria-pressed=true]{border-color:var(--gold);color:var(--gold);background:#352819}
+#view,#view canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+body:not(.gaming) #view{background:radial-gradient(ellipse at 54% 46%,#4f3221,#111012 68%)}
+#lobby{position:relative;pointer-events:none;min-height:100svh;display:grid;grid-template-columns:minmax(205px,1fr) minmax(180px,1.1fr) minmax(246px,320px);grid-template-rows:1fr auto;align-items:center;gap:18px;padding:clamp(16px,4vw,56px);background:linear-gradient(90deg,#0d0c0bdc,transparent 43%,transparent 68%,#0d0c0bb8)}
+#lobby button,#lobby select,#lobby .wardrobe{pointer-events:auto}
+.brand{align-self:center}.brand p,.eyebrow{letter-spacing:.17em;text-transform:uppercase;font-weight:750;color:var(--gold);font-size:.75rem}.brand h1{font:normal clamp(2.4rem,6vw,6.4rem)/.9 Georgia,serif;letter-spacing:-.065em;margin-top:14px;text-shadow:0 3px 25px #0a0807}.brand .sub{margin-top:18px;letter-spacing:0;text-transform:none;color:var(--dim);font-size:.95rem;font-weight:500}
+.wardrobe,.missions,.endcard{border:1px solid var(--line);background:var(--panel);box-shadow:0 18px 50px #0006;border-radius:10px;padding:18px}.wardrobe h2,.endcard h2{font:normal 1.8rem Georgia,serif}.wardrobe fieldset{border:0;margin:15px 0 0;padding:0}.wardrobe legend{font-size:.86rem;color:var(--dim);margin-bottom:7px}.choices{display:flex;gap:5px;flex-wrap:wrap}.custom-hero{grid-column:1/-1}#designer{margin-top:10px;display:grid;gap:8px}#designer[hidden]{display:none}.name-box{display:grid;gap:5px;font-size:.86rem;color:var(--dim)}.name-box input{font:inherit;font-size:16px;color:var(--ink);background:#141210;border:1px solid var(--line);border-radius:5px;padding:9px 11px}.design-row{display:grid;gap:4px}.design-row>span{font-size:.78rem;color:var(--dim)}.design-row .choices button{flex:0 1 auto;padding:6px 9px;font-size:.8rem;min-height:34px;display:inline-flex;align-items:center;gap:6px}.design-row i{width:12px;height:12px;border-radius:50%;border:1px solid #fff6;display:inline-block}.choices button{flex:1;padding:7px 9px;font-size:.87rem}.weapons{display:grid;gap:5px}.weapons button{display:flex;justify-content:space-between;gap:8px;text-align:left;font-size:.9rem;align-items:center}.weapons small{color:var(--dim);font-size:.73rem}.avatar-tip{grid-column:2;text-align:center;align-self:end;color:var(--dim);font-size:.88rem;text-shadow:0 1px 5px #000}.missions{grid-column:1/-1;align-self:end;display:grid;grid-template-columns:1fr 1fr auto;align-items:stretch;gap:8px;padding:9px;background:#141310eb}.mission{text-align:left}.mission strong,.mission small{display:block}.mission small{color:var(--dim);font-size:.76rem;margin-top:3px}.launch{background:var(--gold);border-color:var(--gold);color:#21160e;font-weight:800}.launch:hover{background:#ffdc9e}#xrStart{grid-column:1/-1;justify-self:end}#xrNote{grid-column:1/-1;text-align:right;font-size:.82rem;color:var(--dim);padding:0 4px}#vr-status{margin-top:10px;font-size:.85rem;color:var(--gold)}
+#gameUI{position:fixed;inset:0;z-index:2;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:clamp(12px,3vw,28px);text-shadow:0 2px 6px #000}.top,.bottom{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap}.hud{background:#151310d9;border:1px solid var(--line);border-radius:7px;padding:11px 14px}.hud strong{display:block;font:normal clamp(1.05rem,3vw,1.6rem) Georgia,serif;margin:4px 0}.stats{display:flex;flex-wrap:wrap;gap:6px 12px;color:#e7ddcb;font-size:.87rem}.stats span:first-child{color:#9ff4f1}.top button,.bottom button,#result button{pointer-events:auto}.toolbar{display:flex;gap:5px;flex-wrap:wrap}.crosshair{position:absolute;left:50%;top:50%;width:10px;height:10px;transform:translate(-50%,-50%);border:1px solid #fff9;border-radius:50%;box-shadow:0 0 5px #000}.bottom{align-items:end}.controls{color:var(--dim);font-size:.82rem}.status{margin-bottom:6px;color:var(--ink)}.touch{display:flex;align-items:end;gap:6px}.touch nav{display:grid;grid-template-columns:repeat(3,39px);gap:3px}.touch nav button{padding:0;min-height:37px;touch-action:none}.touch [data-key=w]{grid-column:2}.touch [data-key=q]{grid-row:2}.touch [data-key=s]{grid-row:2}.touch [data-key=e]{grid-row:2}.compact{font-size:.8rem}.touch button{background:#171715d9}
+#result{position:fixed;inset:0;display:grid;place-items:center;background:#090807ad;padding:14px}#shop{position:fixed;inset:0;display:grid;place-items:center;background:#090807c4;padding:14px;z-index:20;pointer-events:auto}#shop[hidden]{display:none}.shopcard{max-width:460px;width:100%;max-height:90svh;overflow:auto}#shopList{display:grid;gap:6px;margin-bottom:12px;text-align:left}.shop-row{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:#1b1813}.shop-row strong,.shop-row small{display:block}.shop-row small{color:var(--dim);font-size:.75rem;margin-top:2px}.shop-row button{white-space:nowrap;font-size:.82rem;padding:6px 10px;min-height:36px}.shop-open{width:100%;background:#2b2216;border-color:var(--gold);color:var(--gold);font-weight:700}.endcard{text-align:center;max-width:400px}.endcard p{color:var(--dim);margin:10px 0 16px}.endcard button{margin:3px}
+#hit{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(transparent 48%,#970e0f9e);transition:opacity .16s}
+#error{position:fixed;inset:auto 15px 15px;background:#291812;border:1px solid #ae775b;border-radius:8px;padding:16px;z-index:5}
+@media(max-width:820px){#lobby{grid-template-columns:1fr minmax(205px,255px);gap:10px}.brand{align-self:start}.avatar-tip{grid-column:1;grid-row:2}.missions{grid-row:3}.brand h1{font-size:clamp(2.4rem,7vw,4.3rem)}}
+@media(max-width:520px){#lobby{grid-template-columns:1fr 1fr;grid-template-rows:minmax(37svh,auto) auto auto;align-items:end;padding:12px;background:linear-gradient(180deg,#0d0c0b96,transparent 35%,#0d0c0baf 70%)}.brand{grid-column:1/-1}.brand h1{max-width:250px}.brand .sub{display:none}.wardrobe{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px}.wardrobe h2{grid-column:1/-1;font-size:1.25rem}.wardrobe fieldset{margin:0;min-width:0}.wardrobe fieldset:last-of-type{grid-column:1/-1}.weapons{grid-template-columns:1fr 1fr 1fr}.weapons button{line-height:1.1;display:block;padding:5px;min-height:42px}.weapons small{display:block;margin-top:4px}.avatar-tip{display:none}.missions{grid-template-columns:1fr 1fr}.missions .launch{grid-column:1/-1}.controls{display:none}.bottom{gap:4px}.touch{margin-left:auto}}
+
+#levels{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;min-width:0}.missions{grid-template-columns:minmax(0,1fr) auto}#weapons{width:100%;background:#221e18;border:1px solid var(--line);border-radius:5px;padding:10px;color:var(--ink);font:inherit}#weaponInfo{margin-top:6px;font-size:.78rem;color:var(--dim)}
+@media(max-width:650px){#levels{grid-template-columns:repeat(2,1fr)}.missions{grid-template-columns:1fr}.missions .launch{grid-column:1}}
+.navigation{display:grid;justify-items:end;gap:8px}
+.map-frame{margin:0;background:#141713ee;border:1px solid #a998745e;border-radius:7px;padding:7px 9px 8px;text-align:left}
+.map-frame figcaption{display:flex;justify-content:space-between;gap:20px;color:#edce9b;font-size:.73rem;font-weight:700}
+#miniMap{display:block;width:clamp(102px,16vw,188px);height:auto;margin-top:5px}
+body.expedition:not(.gaming) #view{background:radial-gradient(ellipse at 50% 42%,transparent 17%,#080b10a3 95%),url("__EXPEDITION_IMAGE__") center center / cover no-repeat}
+body.expedition #lobby{background:linear-gradient(90deg,#090d13d4,transparent 43%,transparent 65%,#090d139f)}
+body.expedition .wardrobe,body.expedition .missions{background:#11161be8;box-shadow:0 14px 42px #06080c90}
+body.expedition .brand h1{color:#f4e8d1;text-shadow:0 3px 30px #05070b}
+@media(max-width:520px){.top{display:grid;grid-template-columns:minmax(0,1fr) auto}.navigation{gap:5px}.toolbar{justify-content:flex-end;max-width:130px}.toolbar button{min-height:34px;padding:4px 7px}body.expedition #lobby{background:linear-gradient(180deg,#080d15a8,transparent 36%,#080d15c7 80%)}}
+
+#tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;justify-content:center;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:linear-gradient(0deg,#060709,#060709e8);border-top:1px solid var(--line);pointer-events:auto}
+#tabs button{flex:1;max-width:180px;display:flex;flex-direction:column;align-items:center;gap:2px;font-weight:750;font-size:.82rem;padding:6px 4px;min-height:58px;background:#16140f}
+#tabs button span{font-size:1.45rem;line-height:1}
+#tabs button[aria-current=true]{border-color:var(--gold);color:var(--gold);background:#352819;box-shadow:0 0 18px #e7b86a33 inset}
+#coinBadge{position:fixed;top:14px;right:72px;z-index:30;background:#16120ce8;border:1px solid var(--gold);border-radius:999px;padding:7px 14px;color:var(--gold);font-weight:700;font-size:.95rem}
+#lobby{padding-bottom:96px}
+body[data-screen] #lobby .wardrobe,body[data-screen] #lobby .missions,body[data-screen] #lobby .brand,body[data-screen] #lobby .avatar-tip{display:none}
+.big-play{display:block;margin-top:26px;font-size:1.4rem;padding:16px 64px;border-radius:8px;letter-spacing:.06em}
+body[data-screen=home] #lobby .brand{display:block}
+body[data-screen=levels] #lobby .missions{display:grid;position:fixed;inset:0 0 76px 0;z-index:10;border:0;border-radius:0;background:linear-gradient(180deg,#0b0e13f5,#120f0cf5);align-content:center;justify-items:center;gap:18px;padding:clamp(20px,6vw,80px);grid-template-columns:1fr}
+body[data-screen=levels] #levels{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;width:min(900px,100%)}
+body[data-screen=levels] .mission{min-height:clamp(96px,20vh,170px);padding:18px;font-size:1.25rem;border-radius:10px;background:#1c1914}
+body[data-screen=levels] .mission small{font-size:.9rem;margin-top:8px}
+body[data-screen=levels] #start{width:min(900px,100%);font-size:1.25rem;min-height:60px}
+body[data-screen=gear] #lobby .wardrobe{display:block;position:fixed;top:0;right:0;bottom:76px;width:min(430px,100%);border-radius:0;border-width:0 0 0 1px;overflow:auto;z-index:10;padding:64px 24px 24px}
+body[data-screen=gear] #lobby .avatar-tip{display:block;position:fixed;left:0;right:min(430px,100%);bottom:90px}
+#shop{position:fixed;inset:0 0 76px 0;z-index:10;overflow:auto;background:linear-gradient(180deg,#0f0d0bf7,#17120cf7);padding:clamp(56px,7vw,90px) clamp(16px,5vw,70px) 30px;pointer-events:auto}
+#shop[hidden]{display:none}
+.shopcard h2{font:normal clamp(2rem,5vw,3.4rem) Georgia,serif;margin:6px 0}
+#shopCoins{color:var(--dim);margin-bottom:20px}
+#shopList{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
+.shop-row{display:flex;flex-direction:column;justify-content:space-between;gap:14px;border:1px solid var(--line);border-radius:10px;padding:18px;background:#1d1912;min-height:170px}
+.shop-row strong{font:normal 1.3rem Georgia,serif}.shop-row small{display:block;color:var(--dim);font-size:.85rem;margin-top:6px}
+.shop-row button{font-size:.95rem;min-height:46px}
+body[data-screen=levels] #lobby .missions{align-content:start;overflow:auto;padding-top:clamp(70px,9vh,110px)}
+#shop,.shop-row{text-align:left}.shop-row{align-items:stretch}
+@media(max-width:520px){body[data-screen=levels] .mission{min-height:78px;padding:12px 14px;font-size:1.05rem}body[data-screen] #lobby .avatar-tip{display:none}body[data-screen=gear] #lobby .wardrobe{top:auto;height:56svh;width:100%;border-width:1px 0 0;padding:14px}body[data-screen=levels] #levels{grid-template-columns:1fr}#tabs button{font-size:.72rem}}
+#ammo{position:fixed;right:clamp(12px,3vw,28px);top:50%;transform:translateY(-50%);background:#151310e0;border:1px solid var(--line);border-radius:8px;padding:12px 14px;text-align:right;min-width:120px;pointer-events:none}
+#ammo[hidden]{display:none}#ammo b{font:700 2.6rem/1 Georgia,serif;color:#f4e8d1}#ammo span{color:var(--dim);margin-left:4px}
+#ammoBullets{display:grid;grid-template-columns:repeat(10,7px);gap:3px;justify-content:end;margin:8px 0 6px}#ammoBullets i{width:7px;height:16px;border-radius:3px 3px 1px 1px;background:linear-gradient(#e8c06a 0 40%,#b98a3c 40%)}#ammoBullets i.spent{background:#ffffff1c}
+#ammo small{display:block;color:var(--dim);font-size:.75rem}#ammo.low b{color:#ffb347}#ammo.empty{border-color:#c0392b}#ammo.empty b,#ammo.empty small{color:#ff6b5b}
+#reload{background:#2b2216;border-color:var(--gold);color:var(--gold)}
+#armory[hidden]{display:none}#armory{position:fixed;inset:0 0 76px 0;z-index:10;overflow:auto;background:linear-gradient(180deg,#0f0d0bf7,#17120cf7);padding:clamp(56px,7vw,90px) clamp(16px,5vw,70px) 30px;pointer-events:auto;text-align:left}#armory h3{font:normal 1.3rem Georgia,serif;color:var(--gold);margin:20px 0 8px}.armory-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}.gun-card{text-align:left;padding:12px;min-height:70px}.gun-card strong,.gun-card small{display:block}.gun-card small{color:var(--dim);font-size:.75rem;margin-top:4px}
+#callouts{position:fixed;left:50%;top:22%;transform:translateX(-50%);display:grid;justify-items:center;gap:4px;pointer-events:none;z-index:15}
+.callout{font:900 clamp(1.6rem,5vw,3.4rem)/1 Impact,"Arial Black",sans-serif;letter-spacing:.06em;font-style:italic;color:#fff;text-shadow:0 0 18px #000,0 3px 0 #0009;animation:pop 1.7s ease-out forwards}
+.callout.headshot{color:#ff3b30;text-shadow:0 0 22px #ff3b3099,0 3px 0 #000}
+.callout.streak{color:#ffcf3f;text-shadow:0 0 22px #ffb30088,0 3px 0 #000}
+.callout.ace{color:#c58bff;font-size:clamp(2.4rem,8vw,5rem);text-shadow:0 0 30px #a45cff,0 4px 0 #000}
+.callout.kill{font-size:clamp(1.1rem,3vw,1.8rem);color:#f4e8d1}
+@keyframes pop{0%{transform:scale(2.2);opacity:0}12%{transform:scale(.92);opacity:1}20%{transform:scale(1)}75%{opacity:1}100%{transform:translateY(-18px);opacity:0}}
+.crosshair.hit{animation:hitmark .25s ease-out}
+@keyframes hitmark{0%{border-color:#ff3b30;box-shadow:0 0 0 4px #ff3b3088,0 0 12px #ff3b30;transform:translate(-50%,-50%) scale(1.8)}100%{transform:translate(-50%,-50%) scale(1)}}
+#shop h3{font:normal 1.3rem Georgia,serif;color:var(--gold);margin:20px 0 8px}.shop-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}.shop-row.locked{opacity:.5}
+#closePage{position:fixed;top:14px;left:14px;z-index:60;width:48px;height:48px;border-radius:50%;font-size:1.5rem;line-height:1;padding:0;background:#1a1714f0;border:1px solid var(--line);color:var(--ink);cursor:pointer;box-shadow:0 4px 14px #0008}#closePage:hover{background:#2a2520}
+#fear{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,#0000 45%,#5a0000aa 80%,#200000ee 100%)}
+#settingsBtn{position:fixed;top:10px;right:14px;z-index:31;width:46px;height:46px;border-radius:50%;font-size:1.5rem;padding:0;background:#16120ce8;border:1px solid var(--gold);color:var(--gold);cursor:pointer}body.gaming .top{padding-right:58px}
+#settings{position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:#05040399;padding:14px}#settings[hidden]{display:none}.settings-card{position:relative;width:min(460px,100%);background:#17130ef7;border:1px solid var(--line);border-radius:14px;padding:26px 28px}.settings-card h2{font:normal 2.2rem Georgia,serif;margin:4px 0 16px}#settingsClose{position:absolute;top:12px;right:12px;width:40px;height:40px;border-radius:50%;padding:0;font-size:1.2rem}.vol{display:grid;grid-template-columns:140px 1fr 36px;align-items:center;gap:10px;margin:12px 0}.vol input{width:100%;accent-color:#e0b25a}.vol b{text-align:right;color:var(--gold)}.mute{display:flex;gap:8px;align-items:center;margin-top:16px}
+#sneakButton[aria-pressed=true]{background:#3a2c55;border-color:#b98cff;color:#e9dcff}
+#pauseButtons{display:flex;gap:10px;margin:6px 0 14px}#pauseButtons[hidden]{display:none}#pauseButtons button{flex:1;min-height:48px;font-size:1.05rem}.settings-card h3{font:normal 1.2rem Georgia,serif;color:var(--gold);margin:8px 0 4px}#settingsBtn{z-index:70}
+#mouseAimTip{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:#000a;border:1px solid var(--gold);color:#fff;border-radius:999px;padding:8px 16px;font-size:.95rem;pointer-events:none}#mouseAimTip[hidden]{display:none}
+#weaponBar{position:fixed;left:50%;top:58px;transform:translateX(-50%);display:flex;gap:6px;pointer-events:auto;z-index:5}#weaponBar .slot{display:flex;flex-direction:column;align-items:center;min-width:96px;padding:6px 10px;background:#0d0c0bcc;border:1px solid #ffffff30;border-radius:8px;color:#ddd;font-size:.78rem;cursor:pointer}#weaponBar .slot b{font-size:1rem;color:var(--gold)}#weaponBar .slot[aria-pressed=true]{border-color:var(--gold);background:#2a2214e6;color:#fff;box-shadow:0 0 10px #e0b25a66}
+#story{position:fixed;inset:0;z-index:90;pointer-events:none}#story[hidden]{display:none}#story .bar{position:absolute;left:0;right:0;height:11vh;background:#000}.top-bar{top:0}.bottom-bar{bottom:0}#storyFade{position:absolute;inset:0;background:#000;opacity:1;transition:opacity .5s}#storyText{position:absolute;left:50%;bottom:13vh;transform:translateX(-50%);width:min(900px,90vw);text-align:center;font:normal clamp(1.1rem,2.6vw,1.7rem) Georgia,serif;color:#fff;text-shadow:0 2px 8px #000,0 0 2px #000;opacity:0}#storyText.show{animation:storyLine 6s ease forwards}@keyframes storyLine{0%{opacity:0;transform:translate(-50%,10px)}10%{opacity:1;transform:translate(-50%,0)}85%{opacity:1}100%{opacity:.0}}#storyTitle{position:absolute;inset:0;display:grid;place-items:center;margin:0;font:normal clamp(3rem,9vw,7rem) Georgia,serif;color:#f2d38a;letter-spacing:.06em;text-transform:uppercase;text-shadow:0 0 30px #b36bff,0 4px 20px #000;opacity:0;transform:scale(1.15);transition:opacity 2s,transform 5s}#storyTitle.show{opacity:1;transform:scale(1)}#storySkip{position:absolute;right:18px;bottom:calc(11vh + 12px);pointer-events:auto;background:#000a;border:1px solid #fff6;color:#fff;border-radius:999px;padding:8px 16px}.story-link{display:block;margin-top:12px;background:none;border:0;color:var(--gold);text-decoration:underline;cursor:pointer;font-size:1rem;padding:4px 0}
+#characters{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}#scopeView{position:fixed;inset:0;z-index:1;pointer-events:none;background:radial-gradient(circle at 50% 50%,transparent 0 37vmin,#000 37.4vmin)}#scopeView[hidden]{display:none}#scopeView i{position:absolute;left:50%;top:50%;width:74vmin;height:74vmin;transform:translate(-50%,-50%);background:linear-gradient(#000,#000) center/1.5px 100% no-repeat,linear-gradient(#000,#000) center/100% 1.5px no-repeat;border-radius:50%}#scopeView i::after{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#e0231c}#storyTitle small{display:block;font-size:.32em;letter-spacing:.12em;margin-top:.6em;color:#d9b779}#storyTitle{text-align:center;width:100%;left:0;right:0;font-size:clamp(2.4rem,7vw,5.6rem)!important}
+.version-tag{margin-top:14px;font-size:.8rem;color:#c9b88f;opacity:.8}
+
+/* ---------- Phones: sideways (short screens) ---------- */
+@media (max-height:540px){
+  .brand h1{font-size:clamp(1.5rem,8.5vh,2.6rem)!important;margin-top:4px;line-height:.95}
+  .brand p{font-size:.62rem}.brand .sub,.version-tag{display:none}
+  .big-play{margin-top:10px;padding:10px 44px;font-size:1.1rem}
+  .story-link{font-size:.8rem}
+  #gameUI{padding:6px max(10px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+  #gameUI .top .hud{padding:5px 9px;max-width:30vw}
+  #gameUI .hud strong{font-size:.9rem!important;margin:1px 0}
+  #gameUI .stats{font-size:.66rem;gap:1px 7px}#playerWeapon{display:none}
+  #gameUI .eyebrow{font-size:.58rem}
+  .map-frame,#mouseAim,#gear,.controls{display:none!important}
+  .toolbar{gap:4px;flex-direction:column;align-items:flex-end}
+  .toolbar button{min-height:30px;padding:3px 9px;font-size:.7rem}
+  #weaponBar{top:6px;gap:3px}
+  #weaponBar .slot{min-width:0;padding:3px 7px;font-size:.62rem}#weaponBar .slot b{font-size:.78rem}
+  #ammo{top:auto;bottom:180px;transform:none;padding:4px 10px;min-width:0}
+  #ammo .eyebrow,#ammo #ammoBullets,#ammo #ammoHint{display:none!important}#ammo #ammoCount{font-size:1.25rem}
+  .bottom .hud{position:fixed;left:max(12px,env(safe-area-inset-left));bottom:124px;max-width:36vw;padding:5px 8px}
+  .status{font-size:.72rem;margin:0}
+  .touch nav{position:fixed;left:max(14px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom));grid-template-columns:repeat(3,54px);gap:6px}
+  .touch nav button{min-height:50px;font-size:1.35rem;border-radius:10px;background:#171715b3}
+  .touch>button{position:fixed;border-radius:50%;padding:0;font-size:.72rem;background:#171715b3;border-color:#ffffff40}
+  #attack{right:max(16px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));width:86px;height:86px;font-size:.95rem;background:#7a1f16cc;border-color:#ff9a8a80}
+  #jumpButton{right:calc(max(16px,env(safe-area-inset-right)) + 96px);bottom:12px;width:60px;height:60px}
+  #dodgeButton{right:calc(max(16px,env(safe-area-inset-right)) + 82px);bottom:84px;width:58px;height:58px}
+  #sneakButton{right:max(18px,env(safe-area-inset-right));bottom:112px;width:58px;height:58px}
+  #reload{right:calc(max(16px,env(safe-area-inset-right)) + 166px);bottom:12px;width:54px;height:54px}
+  #scopeButton{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:228px;border-radius:20px}
+}
+/* ---------- Phones held straight up: ask to turn sideways ---------- */
+#rotateTip{display:none}
+@media (orientation:portrait) and (max-width:600px){
+  #rotateTip{display:flex;position:fixed;inset:0;z-index:95;align-items:center;justify-content:center;flex-direction:column;gap:14px;background:#0d0c0bf2;color:#f4e8d1;font:1.3rem Georgia,serif;text-align:center;padding:30px;pointer-events:auto}
+  #rotateTip b{font-size:3rem;animation:tilt 1.6s ease-in-out infinite}
+  #gameUI[hidden] #rotateTip{display:none}
+}
+@keyframes tilt{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+@media (prefers-reduced-motion:reduce){#rotateTip b{animation:none}}
+</style>
+</head>
+<body>
+<div id="view"></div><div id="hit"></div>
+<div id="scopeView" hidden><i></i></div><section id="story" hidden aria-label="Story"><div class="bar top-bar"></div><div class="bar bottom-bar"></div><div id="storyFade"></div><p id="storyText"></p><h1 id="storyTitle">The Mystery of the Man in Black<small>Level 1 · The Mountain of Death</small></h1><button id="storySkip">Skip ⏭</button></section>
+<main id="lobby">
+  <header class="brand"><p>Level 1 · The Mountain of Death</p><h1>The Mystery<br>of the Man<br>in Black</h1><p class="sub">Choose your explorer and gear up for the climb.</p><button class="launch big-play" id="bigPlay">Play</button><button id="watchStory" class="story-link">🎬 Watch the story</button><p class="version-tag">Version 18 · Dec 12 · plays on phones</p></header>
+  <p class="avatar-tip">Drag to turn your character · Scroll to zoom</p>
+  <section class="wardrobe" aria-label="Character and equipment">
+    <h2>Gear room</h2>
+    <fieldset><legend>Character</legend><div class="choices" id="characters"><button data-character="amin">Amin</button><button data-character="william">William</button><button data-character="ethan">Ethan</button><button data-character="kai">Kai</button><button data-character="leo">Leo</button><button data-character="custom" id="customButton" class="custom-hero">✏️ Make your own</button></div><p id="heroAbout" class="compact"></p><div id="designer" hidden><label class="name-box">Your name<input id="heroName" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Type a name"></label><div id="designParts"></div><button id="randomHero" class="compact">🎲 Surprise me</button></div></fieldset>
+    <fieldset><legend>Outfit</legend><div class="choices" id="outfits"><button data-outfit="trail">Trail</button><button data-outfit="frost">Frost</button><button data-outfit="shadow">Shadow</button></div></fieldset>
+    <fieldset><legend>Weapon</legend><select id="weapons" aria-label="Weapon"></select><p id="weaponInfo"></p></fieldset>
+    <fieldset><legend>Armor</legend><button id="shopOpen" class="shop-open">Armor shop · <span id="coinCount">0</span> coins</button></fieldset>
+    <p id="vr-status" role="status" hidden></p>
+  </section>
+  <section class="missions" aria-label="Level select">
+    <div id="levels" role="group" aria-label="Levels"></div>
+    <button class="launch" id="start">Start level</button>
+    <button id="xrStart" hidden>Start in VR</button>
+    <p id="xrNote" hidden>Headset controls · Left stick to move, right stick to turn, trigger to attack.</p>
+  </section>
+  <section id="armory" hidden aria-label="Weapons"><div class="shopcard"><p class="eyebrow">Armory</p><h2>Weapons</h2><p id="armoryCoins">Pick any weapon. All of them are unlocked.</p><div id="armoryList"></div></div></section>
+  <section id="shop" hidden aria-label="Armor shop"><div class="shopcard"><p class="eyebrow">Army supply</p><h2>Armor shop</h2><p id="shopCoins"></p><div id="shopList"></div></div></section>
+  <button id="closePage" hidden aria-label="Close">✕</button>
+<section id="settings" hidden aria-label="Settings"><div class="settings-card">
+  <button id="settingsClose" aria-label="Close settings">✕</button>
+  <p class="eyebrow" id="nowPlaying"></p><h2 id="settingsTitle">Settings</h2><div id="pauseButtons" hidden><button id="resumeGame" class="launch">▶ Resume</button><button id="quitGame">Quit to menu</button></div><h3>Sound</h3>
+  <label class="vol"><span>Main volume</span><input type="range" min="0" max="100" data-volume="master"><b></b></label>
+  <label class="vol"><span>Background music</span><input type="range" min="0" max="100" data-volume="music"><b></b></label>
+  <label class="vol"><span>Shooting sounds</span><input type="range" min="0" max="100" data-volume="guns"><b></b></label>
+  <label class="vol"><span>Monster sounds</span><input type="range" min="0" max="100" data-volume="monsters"><b></b></label>
+  <label class="vol"><span>Other effects</span><input type="range" min="0" max="100" data-volume="effects"><b></b></label>
+  <label class="mute"><input type="checkbox" id="muteAll"> Mute everything</label>
+  <p class="compact">Tip: you hear a test sound when you let go of a slider.</p>
+</div></section>
+  <button id="settingsBtn" aria-label="Settings">⚙︎</button>
+  <div id="coinBadge"><span aria-hidden="true">🪙</span> <b id="coinTop">0</b> coins</div>
+  <nav id="tabs" aria-label="Menu">
+    <button data-screen="home"><span aria-hidden="true">🏔️</span>Home</button>
+    <button data-screen="levels"><span aria-hidden="true">⚔️</span>Levels</button>
+    <button data-screen="gear"><span aria-hidden="true">🧍</span>Character</button>
+    <button data-screen="armory"><span aria-hidden="true">🔫</span>Weapons</button>
+    <button data-screen="shop"><span aria-hidden="true">🛡️</span>Armor shop</button>
+  </nav>
+</main>
+<section id="gameUI" aria-label="Game controls" hidden><div id="rotateTip" role="status"><b>📱</b>Turn your phone sideways to play</div>
+  <div id="fear" aria-hidden="true"></div><nav id="weaponBar" aria-label="Weapons"></nav><div id="mouseAimTip" hidden>🖱 Mouse aim ON · press <b>Esc</b> to get your mouse back</div><div id="callouts" aria-live="polite"></div>
+  <aside id="ammo" hidden aria-label="Bullets"><p class="eyebrow">Bullets</p><div><b id="ammoCount">0</b><span id="ammoMax">/ 0</span></div><div id="ammoBullets"></div><small id="ammoHint"></small></aside>
+  <div class="top">
+    <div class="hud"><p class="eyebrow" id="playerLabel"></p><strong id="levelLabel"></strong><div class="stats"><span id="diamonds"></span><span id="health"></span><span id="monsterHealth"></span><span id="playerWeapon"></span></div></div>
+    <div class="navigation"><figure class="map-frame"><figcaption><span>Map</span><span>N ↑</span></figcaption><canvas id="miniMap" aria-label="Map of explored passages. The gold dot is your location."></canvas></figure><div class="toolbar"><button id="cameraMode" class="compact">First person</button><button id="gear" class="compact">Gear room</button><button id="scopeButton" class="compact">🔭 Scope (Z)</button><button id="mouseAim" class="compact">🖱 Mouse aim (M)</button><button id="settingsGame" class="compact">⚙︎ Settings (Esc)</button></div></div>
+  </div>
+  <div class="crosshair" aria-hidden="true"></div>
+  <div class="bottom">
+    <div class="hud"><p class="status" id="status" role="status"></p><p class="controls">Press M for mouse aim (Esc to get your mouse back) · ←/→ turn · W/S move · A/D step sideways · Scroll to zoom · Esc or P = pause & settings · 1 knife 2 handgun 3 main gun 4 sniper · Click or F to shoot · Space jump · Shift dodge roll · C sneak · R reload · V change view</p></div>
+    <div class="touch"><nav aria-label="Move"><button data-key="w" aria-label="Forward">↑</button><button data-key="q" aria-label="Turn left">↺</button><button data-key="s" aria-label="Back">↓</button><button data-key="e" aria-label="Turn right">↻</button></nav><button id="jumpButton">Jump</button><button id="dodgeButton">Dodge</button><button id="sneakButton" aria-pressed="false">Sneak</button><button id="reload">Reload</button><button id="attack">Attack</button></div>
+  </div>
+</section>
+<div id="result" hidden><div class="endcard"><h2 id="resultTitle"></h2><p id="resultCopy"></p><button class="launch" id="resultAction"></button><button id="returnGear">Gear room</button></div></div>
+<p id="error" role="alert" hidden></p>
+<!-- GAME_SCRIPTS -->
+</body>
+</html>
