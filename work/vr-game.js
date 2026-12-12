@@ -2715,6 +2715,12 @@ function sound() {
     echoLevel.gain.value = .35;
     bus.echo.connect(feedback).connect(bus.echo);
     bus.echo.connect(echoLevel).connect(bus.guns);
+    // real cave reverb for gunshots: a short burst of echoes off rock walls
+    bus.room = audio.createConvolver();
+    bus.room.buffer = caveImpulse(audio);
+    const roomLevel = audio.createGain();
+    roomLevel.gain.value = .55;
+    bus.room.connect(roomLevel).connect(bus.guns);
     applyVolumes();
   }
   if (audio.state === "suspended") audio.resume();
@@ -2773,17 +2779,103 @@ function tone(channel, { freq = 440, to = 0, wave = "sine", peak = .3, length = 
   osc.start(start);
   osc.stop(start + length + .05);
 }
+// ---------- Gunshots ----------
+// A real shot is not a drum: it is a sharp CRACK, a gritty BLAST of air that dies fast,
+// a short low PUNCH (noise, not a tone), the gun's metal parts clicking, and the cave echoing.
+function caveImpulse(a) {
+  const length = Math.floor(a.sampleRate * 1.7);
+  const buffer = a.createBuffer(2, length, a.sampleRate);
+  for (let channel = 0; channel < 2; channel++) {
+    const data = buffer.getChannelData(channel);
+    for (let i = 0; i < length; i++) {
+      const t = i / a.sampleRate;
+      // early slap-backs off nearby rock, then a dense fading tail
+      const early = [.023, .041, .067, .093].some(d => Math.abs(t - d - channel * .004) < .0015) ? .6 : 0;
+      data[i] = ((Math.random() * 2 - 1) * Math.exp(-t * 3.6) * (t < .012 ? t / .012 : 1) + early * (Math.random() - .3)) * .5;
+    }
+  }
+  return buffer;
+}
+let gunDrive = null;
+function gunshot({ crack = .9, crackHz = 2000, crackLen = .014, blast = 1, blastHz = 3500, blastLen = .13, punch = .6, punchHz = 150, punchLen = .08, mech = [], room = .6, drive = 3 }) {
+  const a = sound();
+  if (!a) return;
+  const now = a.currentTime + .002;
+  const vary = () => .9 + Math.random() * .2; // every shot a little different
+  if (!gunDrive) {
+    gunDrive = new Float32Array(1024);
+    for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; gunDrive[i] = Math.tanh(x * 3) / Math.tanh(3); }
+  }
+  const out = a.createGain();
+  out.gain.value = .75;
+  const shaper = a.createWaveShaper();
+  shaper.curve = gunDrive;
+  const pre = a.createGain();
+  pre.gain.value = drive / 3;
+  pre.connect(shaper).connect(out);
+  out.connect(bus.guns);
+  const send = a.createGain();
+  send.gain.value = room;
+  out.connect(send).connect(bus.room);
+  const layer = (type, hz, q, peak, attack, length, sweepTo, into) => {
+    const source = noise(a);
+    const filter = a.createBiquadFilter();
+    filter.type = type;
+    filter.frequency.setValueAtTime(hz * vary(), now);
+    if (sweepTo) filter.frequency.exponentialRampToValueAtTime(sweepTo, now + length);
+    filter.Q.value = q;
+    const gain = a.createGain();
+    gain.gain.setValueAtTime(.0001, now);
+    gain.gain.exponentialRampToValueAtTime(peak * vary(), now + attack);
+    gain.gain.exponentialRampToValueAtTime(.0001, now + length * vary());
+    source.connect(filter).connect(gain).connect(into);
+    source.start(now, Math.random() * 1.5);
+    source.stop(now + length + .1);
+  };
+  layer("highpass", crackHz, .5, crack, .0006, crackLen, 0, pre);            // crack
+  layer("lowpass", blastHz, .4, blast, .0012, blastLen, blastHz * .22, pre); // blast
+  layer("lowpass", punchHz, .9, punch, .004, punchLen, punchHz * .6, out);   // punch of air
+  for (const [delay, hz, level] of mech) {                                    // slide / bolt clicks
+    const source = noise(a);
+    const filter = a.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.value = hz * vary();
+    filter.Q.value = 9;
+    const gain = a.createGain();
+    const t = now + delay;
+    gain.gain.setValueAtTime(.0001, t);
+    gain.gain.exponentialRampToValueAtTime(level, t + .001);
+    gain.gain.exponentialRampToValueAtTime(.0001, t + .035);
+    source.connect(filter).connect(gain).connect(bus.effects);
+    source.start(t, Math.random());
+    source.stop(t + .06);
+  }
+}
 const gunSounds = {
-  pistol: () => { burst("guns", { freq: 3200, peak: .7, length: .12, sweepTo: 500, echo: true }); tone("guns", { freq: 160, to: 50, peak: .5, length: .1 }); },
-  smg: () => { burst("guns", { freq: 2600, peak: .5, length: .08, sweepTo: 600, echo: true }); tone("guns", { freq: 130, to: 55, peak: .35, length: .07 }); },
-  ar: () => { burst("guns", { freq: 2400, peak: .75, length: .16, sweepTo: 400, echo: true }); tone("guns", { freq: 120, to: 40, peak: .6, length: .14 }); },
-  ak: () => { burst("guns", { freq: 1900, peak: .85, length: .2, sweepTo: 300, echo: true }); tone("guns", { freq: 105, to: 38, peak: .7, length: .17 }); },
-  shotgun: () => { burst("guns", { freq: 1400, peak: 1, length: .42, sweepTo: 180, echo: true }); tone("guns", { freq: 85, to: 30, peak: .9, length: .3 }); burst("effects", { freq: 900, type: "bandpass", q: 4, peak: .25, length: .06, delay: .35 }); burst("effects", { freq: 700, type: "bandpass", q: 4, peak: .25, length: .06, delay: .45 }); },
-  sniper: () => { burst("guns", { freq: 5000, peak: 1, length: .5, sweepTo: 200, echo: true }); tone("guns", { freq: 95, to: 28, peak: 1, length: .4 }); burst("effects", { freq: 1500, type: "bandpass", q: 5, peak: .2, length: .05, delay: .45 }); },
+  pistol: () => gunshot({ crack: .8, crackHz: 1800, blastHz: 4200, blastLen: .1, punch: .45, punchHz: 160, punchLen: .06, mech: [[.028, 4200, .25], [.05, 2600, .18]], room: .5 }),
+  bigPistol: () => gunshot({ crack: 1, crackHz: 1500, blast: 1.15, blastHz: 3000, blastLen: .19, punch: .8, punchHz: 115, punchLen: .11, mech: [[.04, 3600, .3], [.07, 2200, .22]], room: .75, drive: 4 }),
+  smg: () => gunshot({ crack: .6, crackHz: 2400, blast: .75, blastHz: 5000, blastLen: .065, punch: .32, punchHz: 170, punchLen: .045, mech: [[.018, 5200, .12]], room: .38 }),
+  ar: () => gunshot({ crack: 1, crackHz: 2600, crackLen: .016, blast: 1, blastHz: 3600, blastLen: .13, punch: .6, punchHz: 125, punchLen: .07, mech: [[.035, 3800, .14]], room: .6 }),
+  ak: () => gunshot({ crack: .95, crackHz: 2200, crackLen: .016, blast: 1.1, blastHz: 2800, blastLen: .16, punch: .7, punchHz: 108, punchLen: .09, mech: [[.04, 3100, .16]], room: .65, drive: 3.6 }),
+  heavy: () => gunshot({ crack: .85, crackHz: 2300, blast: 1, blastHz: 3000, blastLen: .1, punch: .65, punchHz: 100, punchLen: .07, mech: [[.025, 2900, .12]], room: .5, drive: 3.6 }),
+  shotgun: () => {
+    gunshot({ crack: .75, crackHz: 1200, crackLen: .02, blast: 1.25, blastHz: 2100, blastLen: .3, punch: 1, punchHz: 85, punchLen: .17, room: .95, drive: 4.2 });
+    // pump: shell out, slide back in
+    burst("effects", { freq: 1100, type: "bandpass", q: 5, peak: .3, length: .07, delay: .38 });
+    burst("effects", { freq: 2400, type: "bandpass", q: 7, peak: .32, length: .05, delay: .52 });
+  },
+  sniper: () => {
+    gunshot({ crack: 1.25, crackHz: 3000, crackLen: .022, blast: 1.25, blastHz: 3000, blastLen: .34, punch: 1, punchHz: 75, punchLen: .2, room: 1.1, drive: 4.5 });
+    // bolt: up, back, forward, down
+    [[.5, 1900], [.6, 1300], [.74, 1500], [.83, 2300]].forEach(([delay, freq]) => burst("effects", { freq, type: "bandpass", q: 6, peak: .26, length: .045, delay }));
+  },
+  bow: () => { tone("guns", { freq: 210, to: 150, wave: "triangle", peak: .4, length: .22 }); burst("guns", { freq: 900, type: "bandpass", q: 1.2, peak: .35, length: .25, sweepTo: 3000 }); },
   sword: () => burst("guns", { freq: 600, type: "bandpass", q: 2, peak: .5, length: .28, sweepTo: 2800 })
 };
 function gunSound(spec) {
-  const base = spec.kind === "sword" ? "sword" : spec.base || (spec.kind === "shotgun" ? "shotgun" : "ar");
+  let base = spec.kind === "sword" ? "sword" : spec.kind === "bow" ? "bow" : spec.kind === "minigun" ? "heavy" : spec.base || (spec.kind === "sniper" ? "sniper" : "ar");
+  if (base === "pistol" && ["deagle", "revolver"].includes(spec.look?.type)) base = "bigPistol";
+  if (["rpk", "m249"].includes(Object.keys(weapons).find(key => weapons[key] === spec))) base = "heavy";
   (gunSounds[base] || gunSounds.ar)();
 }
 const sfx = {
@@ -4272,7 +4364,16 @@ function lobby() {
   $("resumeLevel").hidden = !pausedLevel;
   if (pausedLevel) $("resumeLevel").textContent = "▶ Resume " + levels[current].name;
 }
+// Revenge: if a monster beat you, beating it on your next try shows REVENGE! and KARMA!
+let lostTo = null;
+function revenge() {
+  callout("REVENGE!", "revenge");
+  setTimeout(() => callout("KARMA!", "karma"), 900);
+  [196, 247, 294, 392].forEach((f, i) => tone("effects", { freq: f, wave: "sawtooth", peak: .2, length: .6, delay: i * .09 }));
+  roarSound(.5);
+}
 function end(won) {
+  lostTo = won ? null : current;
   if (document.pointerLockElement) { leavingLock = true; document.exitPointerLock(); }
   phase = won ? "cleared" : "defeated";
   input.clear();
@@ -4697,6 +4798,30 @@ const minionLine = new T.Vector3();
 const minionSize = new T.Vector3();
 let killStreak = 0;
 let lastKill = -9;
+// Did the shot touch the boss's real body (head, body, legs)? Walls still block it.
+const bossRay = new T.Raycaster();
+const partSphere = new T.Sphere();
+const shown = object => { for (let o = object; o; o = o.parent) if (!o.visible) return false; return true; };
+function rayHitsBoss(maxDistance) {
+  bossRay.set(aimOrigin, aimDirection);
+  bossRay.far = maxDistance;
+  let best = bossRay.intersectObject(enemy.root, true).find(h => h.object.isMesh && shown(h.object))?.distance ?? Infinity;
+  // a little forgiving: a shot that passes within a hand's width of any part also counts
+  if (best === Infinity) {
+    enemy.root.traverse(part => {
+      if (!part.isMesh || !shown(part)) return;
+      if (!part.geometry.boundingSphere) part.geometry.computeBoundingSphere();
+      partSphere.copy(part.geometry.boundingSphere).applyMatrix4(part.matrixWorld);
+      const along = temp.copy(partSphere.center).sub(aimOrigin).dot(aimDirection);
+      if (along <= 0 || along > maxDistance || along >= best) return;
+      const reach = partSphere.radius + .22;
+      if (bossRay.ray.distanceSqToPoint(partSphere.center) < reach * reach) best = along;
+    });
+  }
+  if (best === Infinity) return null;
+  const point = temp.copy(aimOrigin).addScaledVector(aimDirection, best);
+  return clearLine(position.x, position.z, point.x, point.z) ? best : null;
+}
 function findMinionHit(spec, closerThan) {
   if (enemy.dormant) return null;
   let best = null;
@@ -4750,7 +4875,7 @@ function callout(text, style) {
   item.className = "callout " + style;
   item.textContent = text;
   $("callouts").append(item);
-  setTimeout(() => item.remove(), 1700);
+  setTimeout(() => item.remove(), /revenge|karma/.test(style) ? 2400 : 1700);
 }
 function hitMarker() {
   const cross = document.querySelector(".crosshair");
@@ -4800,6 +4925,10 @@ function attack(controller = null) {
     && clearLine(position.x, position.z, target.x, target.z);
   let bossReach = distance;
   let minionHit = null;
+  // Giant monsters are wide: up close (where it can bite you) and in front of you, you can't miss.
+  const alive = enemy.hp > 0 && !enemy.dormant;
+  const bodySize = .6 * Math.max(1, enemy.root.scale.x);
+  const pointBlank = alive && distance < 1.9 + bodySize && angle > .35 && clearLine(position.x, position.z, target.x, target.z);
   if (spec.kind !== "sword") {
     // Give the visible monster a forgiving hitbox while keeping walls solid.
     const targetLine = temp.set(target.x - aimOrigin.x, 1.37 - aimOrigin.y, target.z - aimOrigin.z);
@@ -4807,6 +4936,11 @@ function attack(controller = null) {
     const margin = .69 + projection * .047;
     hits = hits && projection > 0 && targetLine.addScaledVector(aimDirection, -projection).length() < margin;
     bossReach = projection;
+    // A bullet that passes through the monster's real body always counts.
+    const cameraBack = Math.hypot(aimOrigin.x - position.x, aimOrigin.z - position.z);
+    const bodyHit = alive ? rayHitsBoss(spec.range + cameraBack + 1) : null;
+    if (bodyHit !== null) { hits = true; bossReach = bodyHit; }
+    if (!hits && pointBlank) { hits = true; bossReach = Math.max(.1, distance - bodySize); }
     minionHit = findMinionHit(spec, hits ? bossReach : Infinity);
     if (minionHit) hits = false;
     const start = new T.Vector3().copy(aimOrigin).addScaledVector(aimDirection, .48);
@@ -4822,6 +4956,8 @@ function attack(controller = null) {
     muzzle.intensity = 14;
   }
   if (spec.kind === "sword") {
+    // blades reach a big monster's body, not just its middle
+    if (!hits && alive && distance <= spec.range + bodySize && angle > .5 && clearLine(position.x, position.z, target.x, target.z)) hits = true;
     minionHit = findMinionHit(spec, hits ? bossReach : Infinity);
     if (minionHit) hits = false;
   }
@@ -4868,6 +5004,7 @@ function attack(controller = null) {
     enemy.root.rotation.z = -1.4;
     enemy.onDeath?.();
     registerKill(true);
+    if (lostTo === current) { lostTo = null; setTimeout(revenge, 1300); }
     for (const minion of enemy.minionList || []) if (minion.alive) { minion.alive = false; minion.body.visible = false; }
     enemy.root.position.y = .34;
     const reward = [15, 25, 35, 50, 70, 150][current] ?? 20;
