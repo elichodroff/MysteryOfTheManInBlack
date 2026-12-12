@@ -180,6 +180,11 @@ body.help-done .controls,body.help-done #mouseAimTip{display:none!important}
 }
 @media (pointer:coarse){.touch kbd{display:none}}
 @media (max-height:540px){.left-col .map-frame{display:none!important}#cameraMode{position:fixed;right:8px;top:46px;bottom:auto!important;font-size:.68rem!important;width:auto!important;height:auto!important;border-radius:16px!important;padding:5px 10px!important}}
+
+/* Weapons screen: picked weapons get a check mark; hover stays subtle */
+.gun-card{position:relative}.gun-card:hover{border-color:#ffffff55;background:#221d16}
+.gun-card[aria-pressed=true]{border:2px solid var(--gold);background:#3a2c14}
+.gun-card[aria-pressed=true]::after{content:"✓ Picked";position:absolute;top:6px;right:8px;font-size:.68rem;font-weight:700;color:#1a1208;background:var(--gold);border-radius:999px;padding:1px 7px}
 </style>
 </head>
 <body>
