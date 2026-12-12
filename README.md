@@ -3,6 +3,8 @@
 A 3D monster-hunting adventure game written in JavaScript.
 **Level 1: The Mountain of Death.**
 
+### ▶ [Play it here](https://elichodroff.github.io/MysteryOfTheManInBlack/)
+
 Climb a dark, snowy mountain, find the diamonds, sneak up on giant bosses and
 defeat them. Pick a soldier or make your own, choose four weapons (knife,
 handgun, main gun, sniper) and buy army armor.
