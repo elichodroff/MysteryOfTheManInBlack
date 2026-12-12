@@ -1448,6 +1448,7 @@ let attackTime = -Infinity;
 let snapReady = true;
 let attackHeld = false;
 let resultNext = 0;
+let resultMode = "play";
 const input = new Set();
 const position = new T.Vector3();
 const look = new T.Vector3();
@@ -1477,6 +1478,7 @@ const mapInk = miniMap.getContext("2d");
 function drawMiniMap() {
   const px = position.x / cell;
   const pz = position.z / cell;
+  const gateOpen = collected === crystals.length && !enemy.hp;
   const signature = [px.toFixed(1), pz.toFixed(1), yaw.toFixed(1), collected, enemy.hp, openedSecret].join("/");
   if (signature === lastMapView) return;
   lastMapView = signature;
@@ -1502,6 +1504,15 @@ function drawMiniMap() {
       mapInk.fillRect(x * size + 3, z * size + 3, 4, 4);
     }
   }
+  // the exit gate: always shown, red while locked, green once it opens
+  map.forEach((line, gz) => line.forEach((tile, gx) => {
+    if (tile !== "E") return;
+    const left = gx * size + 1, top = gz * size + 1;
+    mapInk.fillStyle = gateOpen ? "#5fe07a" : "#e0533f";
+    mapInk.fillRect(left, top, size - 1, size - 1);
+    mapInk.fillStyle = "#101513";
+    mapInk.fillRect(left + 3, top + 3, size - 7, size - 4); // the doorway
+  }));
   const x = (px + .5) * size;
   const z = (pz + .5) * size;
   mapInk.fillStyle = "#f3c46e";
@@ -2957,7 +2968,26 @@ const sfx = {
   diamond: () => [1046, 1318, 1568, 2093].forEach((f, i) => tone("effects", { freq: f, peak: .18, length: .5, wave: "sine", delay: i * .06 })),
   win: () => [523, 659, 784, 1046].forEach((f, i) => tone("effects", { freq: f, peak: .25, length: 1.2, wave: "triangle", delay: i * .15 })),
   lose: () => [392, 349, 311, 262].forEach((f, i) => tone("effects", { freq: f, peak: .25, length: .9, wave: "sawtooth", delay: i * .3 })),
-  click: () => tone("effects", { freq: 900, peak: .08, length: .05, wave: "triangle" })
+  click: () => tone("effects", { freq: 900, peak: .08, length: .05, wave: "triangle" }),
+  // picking up a gem: two glassy "tinks" (a crystal rings at odd, bell-like pitches) and a sparkle
+  gemPickup: () => {
+    for (const [delay, base] of [[0, 2093], [.075, 2794]]) {
+      for (const [ratio, level] of [[1, .22], [2.76, .09], [5.4, .04]]) {
+        tone("effects", { freq: base * ratio, peak: level, length: .55 - ratio * .05, wave: "sine", attack: .002, delay });
+      }
+    }
+    burst("effects", { freq: 7000, type: "highpass", q: .5, peak: .12, length: .35, delay: .02 });
+  },
+  // the exit gate: heavy stone grinding, a rattling chain, then a clank when it locks open
+  gateOpen: () => {
+    burst("effects", { freq: 160, type: "lowpass", q: 1.5, peak: .7, length: 1.1, sweepTo: 260 });
+    burst("effects", { freq: 520, type: "bandpass", q: 2, peak: .25, length: 1, sweepTo: 380 });
+    tone("effects", { freq: 52, to: 44, wave: "sawtooth", peak: .18, length: 1 });
+    for (let i = 0; i < 11; i++) burst("effects", { freq: 2300 + Math.random() * 1400, type: "bandpass", q: 8, peak: .16 + Math.random() * .1, length: .035, delay: .04 + i * .07 });
+    burst("effects", { freq: 2600, type: "bandpass", q: 6, peak: .5, length: .22, delay: .82 });
+    tone("effects", { freq: 1150, to: 1050, wave: "triangle", peak: .14, length: .5, delay: .82 });
+    tone("effects", { freq: 70, to: 40, peak: .7, length: .35, delay: .82 });
+  }
 };
 // ---------- Music: a different song for the menu and for every level ----------
 // Notes: 1-7 = scale steps, a-g = the same steps one octave higher, "." = rest.
@@ -4009,6 +4039,23 @@ const storyShots = [
   { at: 24.5, level: 0, kind: "hero" }
 ];
 const storyEnd = 36;
+// The ending, after you beat the Crystal Knight.
+const endingLines = [
+  { at: .5, text: "You did it, soldier. The Crystal Knight has fallen." },
+  { at: 8.5, text: "The Heart of the Mountain is back where it belongs, and its light is shining again." },
+  { at: 17, text: "One by one, the monsters fade away. The mountain is quiet at last." },
+  { at: 24, text: "The Mountain of Death is safe. But somewhere out there, the Man in Black is still watching." }
+];
+const endingShots = [
+  { at: 0, level: 5, kind: "fallen" },
+  { at: 8, level: 5, kind: "heart" },
+  { at: 16.5, level: 0, kind: "mountains" },
+  { at: 23.5, level: 0, kind: "hero" }
+];
+const intro = { lines: storyLines, shots: storyShots, end: storyEnd, titleAt: 31, voice: 0,
+  title: "The Mystery of the Man in Black<small>Level 1 · The Mountain of Death</small>" };
+const ending = { lines: endingLines, shots: endingShots, end: 34, titleAt: 29, voice: storyLines.length, ending: true,
+  title: "Mission complete<small>Thanks for playing, soldier!</small>" };
 let story = null;
 function viewSpot(distance) {
   const e = enemy.root.position;
@@ -4022,11 +4069,11 @@ function viewSpot(distance) {
   }
   return best || { x: e.x + 4, z: e.z, r: 4, angle: Math.PI / 2 };
 }
-// ---------- Story narrator: a recorded soldier voice over a field radio ----------
+// ---------- Story narrator: a recorded soldier voice ----------
 // The recordings (STORY_VOICE) are made on a Mac with work/make-voice.py. Without them,
-// the browser's own voice reads the lines instead (it still gets the radio clicks).
+// the browser's own voice reads the lines instead.
 const narratorBuffers = [];
-let narratorLoading = null, narratorEnd = 0, narratorSources = [], radioIn = null;
+let narratorLoading = null, narratorEnd = 0, narratorSources = [];
 function loadNarrator() {
   if (narratorLoading) return narratorLoading;
   const voices = typeof STORY_VOICE === "undefined" ? [] : STORY_VOICE;
@@ -4037,40 +4084,16 @@ function loadNarrator() {
   }));
   return narratorLoading;
 }
-function radio() {
-  if (radioIn) return radioIn;
-  // Walkie-talkie sound: thin (no deep bass, no sparkle), a little crunchy and squashed.
-  radioIn = audio.createGain();
-  const low = audio.createBiquadFilter(); low.type = "highpass"; low.frequency.value = 280;
-  const high = audio.createBiquadFilter(); high.type = "lowpass"; high.frequency.value = 3600;
-  const presence = audio.createBiquadFilter(); presence.type = "peaking"; presence.frequency.value = 1900; presence.gain.value = 5;
-  const crunch = audio.createWaveShaper();
-  const curve = new Float32Array(1024);
-  for (let i = 0; i < curve.length; i++) { const x = i / 511.5 - 1; curve[i] = Math.tanh(x * 2.2) / Math.tanh(2.2); }
-  crunch.curve = curve;
-  const squash = audio.createDynamicsCompressor(); squash.threshold.value = -24; squash.ratio.value = 6;
-  const level = audio.createGain(); level.gain.value = 1.6;
-  radioIn.connect(low).connect(high).connect(presence).connect(crunch).connect(squash).connect(level).connect(bus.effects);
-  return radioIn;
-}
-function radioClick(delay) {
-  burst("effects", { freq: 2400, type: "bandpass", q: 1.5, peak: .22, length: .06, delay });
-  tone("effects", { freq: 1150, to: 900, wave: "square", peak: .035, length: .05, delay });
-}
-function radioHiss(delay, length) {
-  const a = sound();
-  const start = a.currentTime + delay;
-  const source = noise(a);
-  const filter = a.createBiquadFilter(); filter.type = "bandpass"; filter.frequency.value = 2200; filter.Q.value = .6;
-  const gain = a.createGain();
-  gain.gain.setValueAtTime(0, start);
-  gain.gain.linearRampToValueAtTime(.045, start + .05);
-  gain.gain.setValueAtTime(.045, start + length - .08);
-  gain.gain.linearRampToValueAtTime(0, start + length);
-  source.connect(filter).connect(gain).connect(bus.effects);
-  source.start(start, Math.random());
-  source.stop(start + length + .05);
-  narratorSources.push(source);
+// The narrator's voice, clean and clear (no walkie-talkie effect).
+let voiceIn = null;
+function voiceBus() {
+  if (voiceIn) return voiceIn;
+  voiceIn = audio.createGain();
+  const warm = audio.createBiquadFilter(); warm.type = "highpass"; warm.frequency.value = 70;
+  const even = audio.createDynamicsCompressor(); even.threshold.value = -20; even.ratio.value = 2.5;
+  const level = audio.createGain(); level.gain.value = 1.3;
+  voiceIn.connect(warm).connect(even).connect(level).connect(bus.effects);
+  return voiceIn;
 }
 function duckMusic(until) {
   if (!bus.music) return;
@@ -4095,15 +4118,12 @@ function speak(text, index) {
     // Each line waits for the one before to finish, so lines never cut each other off.
     const delay = Math.max(.05, narratorEnd - audio.currentTime + .35);
     const start = audio.currentTime + delay;
-    radioClick(delay);
-    radioHiss(delay, clip.duration + .35);
     const source = audio.createBufferSource();
     source.buffer = clip;
-    source.connect(radio());
+    source.connect(voiceBus());
     source.start(start + .12);
     narratorSources.push(source);
     narratorEnd = start + .12 + clip.duration;
-    radioClick(narratorEnd - audio.currentTime + .1);
     duckMusic(narratorEnd);
     return;
   }
@@ -4120,42 +4140,58 @@ function speak(text, index) {
     line.rate = .95;
     line.pitch = .85;
     line.volume = (prefs.sound.master / 100) * (prefs.sound.effects / 100);
-    line.onstart = () => radioClick(0);
-    line.onend = () => radioClick(0);
     synth.speak(line);
   } catch {}
 }
-function startStory(level) {
+function startStory(level, script = intro) {
   sound();
   startMusic();
   loadNarrator();
   stopNarration();
-  story = { time: 0, began: performance.now(), shot: -1, line: -1, after: level };
+  $("result").hidden = true;
+  $("storyTitle").innerHTML = script.title;
+  story = { time: 0, began: performance.now(), shot: -1, line: -1, after: level, script };
   $("story").hidden = false;
   $("storyTitle").classList.remove("show");
   $("storyText").textContent = "";
   $("storyFade").style.opacity = 1;
 }
 function setStoryShot(index) {
-  const shot = storyShots[index];
+  const shot = story.script.shots[index];
   story.shot = index;
   play(shot.level);
   phase = "story";
   $("gameUI").hidden = true;
   if (hands) hands.visible = false;
   enemy.root.visible = true;
-  const spot = viewSpot(shot.kind === "knight" ? 9 : 7);
+  if (story.script.ending) {
+    // the monsters are gone; only the fallen Knight is left
+    enemy.root.visible = shot.kind === "fallen" || shot.kind === "heart";
+    if (enemy.root.visible) {
+      enemy.hp = 0; enemy.dormant = false; enemy.root.rotation.z = -1.4; enemy.root.position.y = .34;
+      enemy.root.updateMatrixWorld(true);
+      story.center = new T.Box3().setFromObject(enemy.root).getCenter(new T.Vector3());
+    }
+    for (const minion of enemy.minionList || []) { minion.alive = false; minion.body.visible = false; }
+    gate.position.y = 2.65;
+  }
+  const spot = viewSpot(shot.kind === "knight" || shot.kind === "heart" ? 9 : 7);
   story.spot = spot;
   story.shotStart = story.time;
   story.start = position.clone();
   if (shot.kind === "knight") { setTimeout(() => { if (story) { roarSound(1.2); shake = 1; } }, 3500); }
   if (shot.kind === "monster") setTimeout(() => { if (story) roarSound(.9); }, 1200);
+  if (shot.kind === "heart") {
+    story.heart = makeHeart(story.center.x, story.center.z);
+    setTimeout(() => { if (story) sfx.gemPickup(); }, 2500);
+  }
   $("storyFade").style.opacity = 0;
 }
 function storyTick(dt) {
   if (!story) return;
   story.time = (performance.now() - story.began) / 1000;
   const t = story.time;
+  const { shots: storyShots, lines: storyLines, end: storyEnd } = story.script;
   if (story.shot + 1 < storyShots.length && t >= storyShots[story.shot + 1].at) setStoryShot(story.shot + 1);
   const upcoming = storyShots[story.shot + 1];
   if (upcoming && t >= upcoming.at - .5) $("storyFade").style.opacity = 1;
@@ -4167,9 +4203,9 @@ function storyTick(dt) {
     void text.offsetWidth;
     text.textContent = storyLines[lineIndex].text;
     text.classList.add("show");
-    speak(storyLines[lineIndex].text, lineIndex);
+    speak(storyLines[lineIndex].text, story.script.voice + lineIndex);
   }
-  if (t > 31) $("storyTitle").classList.add("show");
+  if (t > story.script.titleAt) $("storyTitle").classList.add("show");
   if (t > storyEnd - .6) $("storyFade").style.opacity = 1;
   if (t > storyEnd && !(audio && audio.currentTime < narratorEnd)) { finishStory(); return; }
   if (story.shot < 0) return;
@@ -4191,6 +4227,24 @@ function storyTick(dt) {
     camera.position.set(e.x + Math.sin(story.spot.angle) * r, 1.1 + k * .5, e.z + Math.cos(story.spot.angle) * r);
     enemy.root.rotation.y = Math.atan2(camera.position.x - e.x, camera.position.z - e.z) + Math.PI;
     focus.set(e.x, 2.8 + k * .8, e.z);
+  } else if (shot.kind === "fallen") {
+    // high, slow circle looking down on the defeated Crystal Knight
+    const c = story.center;
+    const a = story.spot.angle + local * .06;
+    camera.position.set(c.x + Math.sin(a) * 6, 9 - local * .3, c.z + Math.cos(a) * 6);
+    focus.set(c.x, .5, c.z);
+  } else if (shot.kind === "heart") {
+    // the Heart of the Mountain rises out of the Knight and lights up the summit
+    const heart = story.heart;
+    const c = story.center;
+    const k = Math.min(1, local / 6);
+    heart.position.y = 1.5 + k * 5;
+    heart.rotation.y = local * .6;
+    heart.userData.light.intensity = 4 + k * 80;
+    heart.userData.glow.material.opacity = .15 + k * .45;
+    const a = story.spot.angle + .9 + local * .03;
+    camera.position.set(c.x + Math.sin(a) * 6.5, 5.2, c.z + Math.cos(a) * 6.5);
+    focus.set(c.x, heart.position.y - .6, c.z);
   } else if (shot.kind === "monster") {
     const a = story.spot.angle + local * .12;
     const r = Math.min(story.spot.r, 5.5);
@@ -4214,6 +4268,7 @@ function storyTick(dt) {
 }
 function finishStory() {
   const level = story?.after;
+  const wasEnding = story?.script?.ending;
   story = null;
   stopNarration();
   prefs.seenStory = true;
@@ -4221,7 +4276,46 @@ function finishStory() {
   $("story").hidden = true;
   $("storyTitle").classList.remove("show");
   $("storyFade").style.opacity = 0;
-  if (level === null || level === undefined) lobby(); else play(level);
+  if (wasEnding) { lobby(); showVictory(); }
+  else if (level === null || level === undefined) lobby(); else play(level);
+}
+// The Heart of the Mountain: a big blue diamond that glows.
+function makeHeart(x, z) {
+  const heart = group(world, x, 1, z);
+  const blue = new T.MeshPhysicalMaterial({ color: 0x2f7dff, emissive: 0x1a55ff, emissiveIntensity: .9, metalness: .2, roughness: .03,
+    clearcoat: 1, flatShading: true, envMapIntensity: 2.5 });
+  mesh(heart, gemShapes.crown, blue, 0, .065, 0);
+  mesh(heart, gemShapes.pavilion, blue, 0, -.2, 0).rotation.x = Math.PI;
+  heart.scale.setScalar(2.4);
+  // soft glow that fades out at the edges
+  const glowCanvas = document.createElement("canvas");
+  glowCanvas.width = glowCanvas.height = 128;
+  const paint = glowCanvas.getContext("2d");
+  const fade = paint.createRadialGradient(64, 64, 0, 64, 64, 64);
+  fade.addColorStop(0, "rgba(170,210,255,1)");
+  fade.addColorStop(.25, "rgba(90,150,255,.55)");
+  fade.addColorStop(.6, "rgba(40,90,255,.15)");
+  fade.addColorStop(1, "rgba(20,60,255,0)");
+  paint.fillStyle = fade;
+  paint.fillRect(0, 0, 128, 128);
+  const glow = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(glowCanvas), transparent: true, opacity: .15, blending: T.AdditiveBlending, depthWrite: false }));
+  glow.scale.setScalar(1.6);
+  heart.add(glow);
+  const light = new T.PointLight(0x6fb2ff, 4, 30);
+  heart.add(light);
+  heart.userData = { glow, light };
+  return heart;
+}
+// After the last level: say congratulations (no Character button here).
+function showVictory() {
+  resultMode = "home";
+  $("result").hidden = false;
+  $("result").classList.add("victory");
+  $("resultTitle").textContent = "Congratulations, soldier!";
+  $("resultCopy").textContent = "You beat all " + levels.length + " levels, defeated the Crystal Knight, and took back the Heart of the Mountain!";
+  $("resultAction").textContent = "Home";
+  $("returnGear").textContent = "▶ Watch the ending again";
+  $("resultAction").focus();
 }
 $("storySkip").addEventListener("click", finishStory);
 addEventListener("keydown", event => {
@@ -4488,10 +4582,20 @@ function end(won) {
   } else {
     resultNext = current;
   }
-  $("resultTitle").textContent = !won ? "The mountain wins this round" : last ? "You conquered the mountain" : "Level cleared";
-  $("resultCopy").textContent = !won ? "Try another weapon or back away when the monster raises its arms."
-    : foundTreasure ? "You found the secret treasure and recovered every diamond." : "All diamonds recovered. Monster defeated.";
-  $("resultAction").textContent = !won ? "Retry level" : last ? "Play again" : "Next level";
+  resultMode = "play";
+  $("result").classList.remove("victory");
+  $("returnGear").textContent = "Character";
+  if (won && last) {
+    // the whole mountain is beaten: show the ending video, then say congratulations
+    $("result").hidden = true;
+    setTimeout(() => { if (phase === "cleared") startStory(null, ending); }, 2500);
+    return;
+  }
+  const foe = levels[current].foe.replace(/^The /, "the ");
+  $("resultTitle").textContent = !won ? "The " + foe.replace(/^the /, "") + " won this round" : "Level cleared!";
+  $("resultCopy").textContent = !won ? "Try another weapon, or back away when the monster raises its arms."
+    : "You found all the " + gemPlural() + " and defeated the " + foe.replace(/^the /, "") + "." + (foundTreasure ? " You even found the secret treasure!" : "");
+  $("resultAction").textContent = !won ? "Try again" : "Next level";
   if (renderer.xr.isPresenting) {
     drawXRText(true);
   } else {
@@ -5557,6 +5661,7 @@ function move(dt, forward, strafe, heading) {
       diamond.taken = true;
       diamond.root.visible = diamond.marker.visible = false;
       collected++;
+      sfx.gemPickup();
       updateHud();
       tell(collected === crystals.length && enemy.hp === 0 ? "All gems found. The gate is open." : gemName() + " found! " + (crystals.length - collected ? (crystals.length - collected) + " more to go." : ""));
       if (enemy.dormant && collected === crystals.length) {
@@ -5694,9 +5799,16 @@ function toggleCamera() {
 $("start").addEventListener("click", () => play(selected));
 $("xrStart").addEventListener("click", startXR);
 $("cameraMode").addEventListener("click", toggleCamera);
-$("returnGear").addEventListener("click", () => { lobby(); showScreen("gear"); });
+$("returnGear").addEventListener("click", () => {
+  if (resultMode === "home") { startStory(null, ending); return; }
+  lobby();
+  showScreen("gear");
+});
 $("reload").addEventListener("click", reload);
-$("resultAction").addEventListener("click", () => play(resultNext));
+$("resultAction").addEventListener("click", () => {
+  if (resultMode === "home") { $("result").hidden = true; $("result").classList.remove("victory"); resultMode = "play"; if (phase !== "lobby") lobby(); showScreen("home"); return; }
+  play(resultNext);
+});
 $("jumpButton").addEventListener("pointerdown", event => { event.preventDefault(); jump(); });
 $("dodgeButton").addEventListener("pointerdown", event => { event.preventDefault(); dodge(); });
 $("sneakButton").addEventListener("click", () => setSneak(!sneaking));
@@ -5908,6 +6020,21 @@ const qualitySteps = [
   { ratio: 1, glow: false, shadow: 512 }                                 // 4 lightest
 ];
 const isPhone = matchMedia("(pointer: coarse)").matches && Math.min(innerWidth, innerHeight) < 600;
+// Same link on every device: look at the screen and pick the right controls.
+//   computer -> mouse + keyboard layout     phone / iPad -> big thumb buttons
+// (a short computer window also gets the thumb-button layout so everything fits)
+function detectDevice() {
+  const touch = navigator.maxTouchPoints > 0 && matchMedia("(any-pointer: coarse)").matches;
+  const small = Math.min(innerWidth, innerHeight);
+  const body = document.body.classList;
+  body.toggle("touch", touch);
+  body.toggle("phone", touch && small < 600);
+  body.toggle("tablet", touch && small >= 600);
+  body.toggle("touch-ui", touch || innerHeight <= 540);
+}
+detectDevice();
+addEventListener("resize", detectDevice);
+addEventListener("orientationchange", () => setTimeout(detectDevice, 200));
 const autoBest = isPhone ? 3 : 1;
 let quality = 1, qualityFrames = 0, qualityStart = 0, slowWindows = 0, fastWindows = 0, qualityHoldUntil = 0;
 function setQuality(step) {
@@ -6034,7 +6161,10 @@ function frame(timestamp) {
       flame.children[1].scale.y = .36 + .035 * Math.sin(time * 11 + index * 4);
     }
     if (openedSecret && secretSlab) secretSlab.position.y = Math.min(3.4, secretSlab.position.y + dt * 3.7);
-    if (collected === crystals.length && !enemy.hp) gate.position.y = Math.min(2.65, gate.position.y + dt * 3.8);
+    if (collected === crystals.length && !enemy.hp) {
+      if (!gate.userData.opened) { gate.userData.opened = true; sfx.gateOpen(); }
+      gate.position.y = Math.min(2.65, gate.position.y + dt * 3.8);
+    }
   }
   if (phase !== "lobby" && !renderer.xr.isPresenting) drawMiniMap();
   updateBossBar();

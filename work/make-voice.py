@@ -31,7 +31,7 @@ import time
 # Deep, natural-sounding men's voices, best first. Only Premium/Enhanced ones sound human.
 WANTED = [("Nathan", "Premium"), ("Evan", "Premium"), ("Nathan", "Enhanced"), ("Evan", "Enhanced"),
           ("Tom", "Premium"), ("Tom", "Enhanced"), ("Aaron", "Premium"), ("Aaron", "Enhanced")]
-RATE = "168"  # words per minute: calm and clear, like a soldier on the radio
+RATE = "168"  # words per minute: calm and clear
 ROOT = Path.cwd()
 GAME = ROOT / "work" / "vr-game.js"
 VOICE_DIR = ROOT / "work" / "voice"
@@ -78,10 +78,14 @@ def wait_for_voice(requested):
 
 
 def story_lines():
+    """The intro lines, then the ending lines (the game plays them in this order)."""
     code = GAME.read_text()
-    block = code[code.index("const storyLines = ["):]
-    block = block[:block.index("];")]
-    return [text.replace('\\"', '"') for text in re.findall(r'text: "((?:[^"\\]|\\.)*)"', block)]
+    lines = []
+    for name in ("storyLines", "endingLines"):
+        block = code[code.index("const " + name + " = ["):]
+        block = block[:block.index("];")]
+        lines += [text.replace('\\"', '"') for text in re.findall(r'text: "((?:[^"\\]|\\.)*)"', block)]
+    return lines
 
 
 PIPER_VOICES = {"norman": "en_US-norman-medium", "john": "en_US-john-medium", "bryce": "en_US-bryce-medium",

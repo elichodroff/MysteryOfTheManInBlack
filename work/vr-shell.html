@@ -92,35 +92,33 @@ body[data-screen=levels] #lobby .missions{align-content:start;overflow:auto;padd
 .version-tag{display:none!important}
 
 /* ---------- Phones: sideways (short screens) ---------- */
-@media (max-height:540px){
-  .brand h1{font-size:clamp(1.5rem,8.5vh,2.6rem)!important;margin-top:4px;line-height:.95}
-  .brand p{font-size:.62rem}.brand .sub,.version-tag{display:none}
-  .big-play{margin-top:10px;padding:10px 44px;font-size:1.1rem}
-  .story-link{font-size:.8rem}
-  #gameUI{padding:6px max(10px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
-  #gameUI .top .hud{padding:5px 9px;max-width:30vw}
-  #gameUI .hud strong{font-size:.9rem!important;margin:1px 0}
-  #gameUI .stats{font-size:.66rem;gap:1px 7px}#playerWeapon{display:none}
-  #gameUI .eyebrow{font-size:.58rem}
-  #mouseAim,#gear,.controls{display:none!important}
-  .toolbar{gap:4px;flex-direction:column;align-items:flex-end}
-  .toolbar button{min-height:30px;padding:3px 9px;font-size:.7rem}
-  #weaponBar{top:6px;gap:3px}
-  #weaponBar .slot{min-width:0;padding:3px 7px;font-size:.62rem}#weaponBar .slot b{font-size:.78rem}
-  #ammo{top:auto;bottom:180px;transform:none;padding:4px 10px;min-width:0}
-  #ammo .eyebrow,#ammo #ammoBullets,#ammo #ammoHint{display:none!important}#ammo #ammoCount{font-size:1.25rem}
-  .bottom .hud{position:fixed;left:max(12px,env(safe-area-inset-left));bottom:124px;max-width:36vw;padding:5px 8px}
-  .status{font-size:.72rem;margin:0}
-  .touch nav{position:fixed;left:max(14px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom));grid-template-columns:repeat(3,54px);gap:6px}
-  .touch nav button{min-height:50px;font-size:1.35rem;border-radius:10px;background:#171715b3}
-  .touch>button{position:fixed;border-radius:50%;padding:0;font-size:.72rem;background:#171715b3;border-color:#ffffff40}
-  #attack{right:max(16px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));width:86px;height:86px;font-size:.95rem;background:#7a1f16cc;border-color:#ff9a8a80}
-  #jumpButton{right:calc(max(16px,env(safe-area-inset-right)) + 96px);bottom:12px;width:60px;height:60px}
-  #dodgeButton{right:calc(max(16px,env(safe-area-inset-right)) + 82px);bottom:84px;width:58px;height:58px}
-  #sneakButton{right:max(18px,env(safe-area-inset-right));bottom:112px;width:58px;height:58px}
-  #reload{right:calc(max(16px,env(safe-area-inset-right)) + 166px);bottom:12px;width:54px;height:54px}
-  #scopeButton{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:228px;border-radius:20px}
-}
+@media (max-height:540px){.brand h1{font-size:clamp(1.5rem,8.5vh,2.6rem)!important;margin-top:4px;line-height:.95}.brand p{font-size:.62rem}.brand .sub,.version-tag{display:none}.big-play{margin-top:10px;padding:10px 44px;font-size:1.1rem}.story-link{font-size:.8rem}}
+body.touch-ui #gameUI{padding:6px max(10px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+body.touch-ui #gameUI .top .hud{padding:5px 9px;max-width:30vw}
+body.touch-ui #gameUI .hud strong{font-size:.9rem!important;margin:1px 0}
+body.touch-ui #gameUI .stats{font-size:.66rem;gap:1px 7px}
+body.touch-ui #playerWeapon{display:none}
+body.touch-ui #gameUI .eyebrow{font-size:.58rem}
+body.touch-ui #mouseAim,body.touch-ui #gear,body.touch-ui .controls{display:none!important}
+body.touch-ui .toolbar{gap:4px;flex-direction:column;align-items:flex-end}
+body.touch-ui .toolbar button{min-height:30px;padding:3px 9px;font-size:.7rem}
+body.touch-ui #weaponBar{top:6px;gap:3px}
+body.touch-ui #weaponBar .slot{min-width:0;padding:3px 7px;font-size:.62rem}
+body.touch-ui #weaponBar .slot b{font-size:.78rem}
+body.touch-ui #ammo{top:auto;bottom:180px;transform:none;padding:4px 10px;min-width:0}
+body.touch-ui #ammo .eyebrow,body.touch-ui #ammo #ammoBullets,body.touch-ui #ammo #ammoHint{display:none!important}
+body.touch-ui #ammo #ammoCount{font-size:1.25rem}
+body.touch-ui .bottom .hud{position:fixed;left:max(12px,env(safe-area-inset-left));bottom:124px;max-width:36vw;padding:5px 8px}
+body.touch-ui .status{font-size:.72rem;margin:0}
+body.touch-ui .touch nav{position:fixed;left:max(14px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom));grid-template-columns:repeat(3,54px);gap:6px}
+body.touch-ui .touch nav button{min-height:50px;font-size:1.35rem;border-radius:10px;background:#171715b3}
+body.touch-ui .touch>button{position:fixed;border-radius:50%;padding:0;font-size:.72rem;background:#171715b3;border-color:#ffffff40}
+body.touch-ui #attack{right:max(16px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));width:86px;height:86px;font-size:.95rem;background:#7a1f16cc;border-color:#ff9a8a80}
+body.touch-ui #jumpButton{right:calc(max(16px,env(safe-area-inset-right)) + 96px);bottom:12px;width:60px;height:60px}
+body.touch-ui #dodgeButton{right:calc(max(16px,env(safe-area-inset-right)) + 82px);bottom:84px;width:58px;height:58px}
+body.touch-ui #sneakButton{right:max(18px,env(safe-area-inset-right));bottom:112px;width:58px;height:58px}
+body.touch-ui #reload{right:calc(max(16px,env(safe-area-inset-right)) + 166px);bottom:12px;width:54px;height:54px}
+body.touch-ui #scopeButton{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:228px;border-radius:20px}
 /* ---------- Phones held straight up: ask to turn sideways ---------- */
 #rotateTip{display:none}
 @media (orientation:portrait) and (max-width:600px){
@@ -144,7 +142,14 @@ body[data-screen=levels] #lobby .missions{align-content:start;overflow:auto;padd
 #bossBar .track{height:11px;width:220px;margin:3px auto;background:#1b0d0bd0;border:1px solid #000;border-radius:3px;overflow:hidden;box-shadow:0 0 0 1px #6b2a22}
 #bossFill{display:block;height:100%;transition:width .2s}#bossBar small{color:#e8d6c4;font-size:.7rem}
 body.phone-ui #vitals,body:not(.gaming) #vitals{}
-@media (max-height:540px){#vitals{right:auto;left:50%;transform:translateX(-50%);bottom:auto;top:6px;gap:3px;align-items:center}.heart{width:21px;height:20px}.heart i::before{width:21px;height:20px}#armorBar{padding:2px 6px}#armorBar .track{width:90px;height:7px}#armorBar small{font-size:.6rem;min-width:0}#bossBar .track{width:150px}#bossBar{min-width:150px}}
+body.touch-ui #vitals{right:auto;left:50%;transform:translateX(-50%);bottom:auto;top:6px;gap:3px;align-items:center}
+body.touch-ui .heart{width:21px;height:20px}
+body.touch-ui .heart i::before{width:21px;height:20px}
+body.touch-ui #armorBar{padding:2px 6px}
+body.touch-ui #armorBar .track{width:90px;height:7px}
+body.touch-ui #armorBar small{font-size:.6rem;min-width:0}
+body.touch-ui #bossBar .track{width:150px}
+body.touch-ui #bossBar{min-width:150px}
 
 /* game screen: small level card, weapon bar at the bottom middle, gear icon top right */
 #gameUI .top .hud{padding:7px 11px}#gameUI .hud strong#levelLabel{font-size:.95rem!important;margin:1px 0 5px;letter-spacing:.01em}
@@ -159,7 +164,9 @@ body.phone-ui #vitals,body:not(.gaming) #vitals{}
 body.help-done .controls,body.help-done #mouseAimTip{display:none!important}
 .my-loadout{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:4px 0 14px}.loadout-chip{display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 4px;border:1px solid var(--gold);border-radius:6px;background:#2b2216;color:var(--ink);font-size:.78rem;text-align:center}
 .loadout-chip b{color:var(--gold)}.loadout-chip.empty{border-style:dashed;border-color:#ffffff40;background:transparent;color:var(--dim)}#armoryCoins.warn{color:#ff8a6b;font-weight:700}
-@media (max-height:540px){#weaponBar{bottom:6px}#weaponBar .slot{min-width:0;padding:2px 6px;font-size:.6rem}#settingsGame{width:34px;height:34px;font-size:1.1rem;top:6px;right:8px}}
+body.touch-ui #weaponBar{bottom:6px}
+body.touch-ui #weaponBar .slot{min-width:0;padding:2px 6px;font-size:.6rem}
+body.touch-ui #settingsGame{width:34px;height:34px;font-size:1.1rem;top:6px;right:8px}
 
 /* map flush on the left under the level card */
 .left-col{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
@@ -170,16 +177,17 @@ body.help-done .controls,body.help-done #mouseAimTip{display:none!important}
 .touch>button{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
 #pauseButtons{flex-wrap:wrap}#pauseHint{color:var(--dim);margin:-6px 0 10px}#resumeLevel[hidden]{display:none}
 /* bottom row: help + buttons on the left, weapons in the middle, hearts on the right; nothing overlaps */
-@media (min-height:541px){
-  .bottom{display:grid!important;grid-template-columns:minmax(0,max-content) minmax(0,1fr) auto;grid-template-areas:"hud hud vit" "touch weap vit";align-items:end;column-gap:14px;row-gap:8px}
-  .bottom>.hud{grid-area:hud;justify-self:start;max-width:min(760px,100%)}
-  .bottom>.touch{grid-area:touch;flex-wrap:wrap;min-width:0}
-  #weaponBar{grid-area:weap;position:static!important;transform:none!important;justify-self:center}
-  .touch>button{padding:5px 10px;min-height:44px}
-  #vitals{grid-area:vit;position:static!important;justify-self:end}
-}
+body:not(.touch-ui) .bottom{display:grid!important;grid-template-columns:minmax(0,max-content) minmax(0,1fr) auto;grid-template-areas:"hud hud vit" "touch weap vit";align-items:end;column-gap:14px;row-gap:8px}
+body:not(.touch-ui) .bottom>.hud{grid-area:hud;justify-self:start;max-width:min(760px,100%)}
+body:not(.touch-ui) .bottom>.touch{grid-area:touch;flex-wrap:wrap;min-width:0}
+body:not(.touch-ui) #weaponBar{grid-area:weap;position:static!important;transform:none!important;justify-self:center}
+body:not(.touch-ui) .touch>button{padding:5px 10px;min-height:44px}
+body:not(.touch-ui) #vitals{grid-area:vit;position:static!important;justify-self:end}
 @media (pointer:coarse){.touch kbd{display:none}}
-@media (max-height:540px){.left-col .map-frame{display:block!important;margin-top:4px;padding:3px 5px 4px 8px}.left-col .map-frame figcaption{display:none}.left-col #miniMap{width:96px;margin-top:0}#cameraMode{position:fixed;right:8px;top:46px;bottom:auto!important;font-size:.68rem!important;width:auto!important;height:auto!important;border-radius:16px!important;padding:5px 10px!important}}
+body.touch-ui .left-col .map-frame{display:block!important;margin-top:4px;padding:3px 5px 4px 8px}
+body.touch-ui .left-col .map-frame figcaption{display:none}
+body.touch-ui .left-col #miniMap{width:96px;margin-top:0}
+body.touch-ui #cameraMode{position:fixed;right:8px;top:46px;bottom:auto!important;font-size:.68rem!important;width:auto!important;height:auto!important;border-radius:16px!important;padding:5px 10px!important}
 
 /* Weapons screen: picked weapons get a check mark; hover stays subtle */
 .gun-card{position:relative}.gun-card:hover{border-color:#ffffff55;background:#221d16}
@@ -194,7 +202,8 @@ body.help-done .controls,body.help-done #mouseAimTip{display:none!important}
 #tankBar small{color:#dfe6c8;font-size:.7rem;min-width:84px;text-align:right}
 #tankButton{background:#2f3a1c!important;border-color:#a7b56c!important;color:#e9f0cf}#tankButton[hidden]{display:none!important}
 .tank-row{border-color:#a7b56c!important;background:#1e2414!important}
-@media (max-height:540px){#tankButton{position:fixed;right:8px;top:86px;width:auto!important;height:auto!important;border-radius:16px!important;padding:5px 10px!important}#tankBar .track{width:80px}}
+body.touch-ui #tankButton{position:fixed;right:8px;top:86px;width:auto!important;height:auto!important;border-radius:16px!important;padding:5px 10px!important}
+body.touch-ui #tankBar .track{width:80px}
 #ammo.cannon{border-color:#a7b56c}#ammo.cannon #ammoMax{font-size:.7rem;letter-spacing:.08em;text-transform:uppercase}
 
 
@@ -212,6 +221,40 @@ body.help-done .controls,body.help-done #mouseAimTip{display:none!important}
 #cheatBox.shake{animation:cheatShake .35s}
 @keyframes cheatUp{from{transform:translate(-50%,30px);opacity:0}}
 @keyframes cheatShake{25%{transform:translate(calc(-50% - 8px),0)}75%{transform:translate(calc(-50% + 8px),0)}}
+
+body:not(.touch-ui) p.touch-help{display:none!important}
+body.touch-ui p.controls.touch-help{display:block!important;font-size:.7rem}
+body.help-done.touch-ui p.controls.touch-help{display:none!important}
+body.touch .touch kbd{display:none}
+/* Tablets (iPad): the thumb-button layout, bigger for bigger hands-on screens */
+body.tablet .touch nav{grid-template-columns:repeat(3,76px);gap:8px;left:max(26px,env(safe-area-inset-left));bottom:max(24px,env(safe-area-inset-bottom))}
+body.tablet .touch nav button{min-height:72px;font-size:1.9rem;border-radius:14px}
+body.tablet .touch>button{font-size:.9rem}
+body.tablet #attack{width:124px;height:124px;font-size:1.2rem;right:max(30px,env(safe-area-inset-right));bottom:max(28px,env(safe-area-inset-bottom))}
+body.tablet #jumpButton{width:86px;height:86px;right:calc(max(30px,env(safe-area-inset-right)) + 136px);bottom:24px}
+body.tablet #dodgeButton{width:84px;height:84px;right:calc(max(30px,env(safe-area-inset-right)) + 112px);bottom:128px}
+body.tablet #sneakButton{width:84px;height:84px;right:max(32px,env(safe-area-inset-right));bottom:166px}
+body.tablet #reload{width:78px;height:78px;right:calc(max(30px,env(safe-area-inset-right)) + 236px);bottom:24px}
+body.tablet #scopeButton{bottom:272px}
+body.tablet #ammo{bottom:280px;padding:6px 14px}body.tablet #ammo #ammoCount{font-size:1.7rem}
+body.tablet .bottom .hud{bottom:190px;max-width:44vw;padding:8px 12px}
+body.tablet .status{font-size:.95rem}
+body.tablet #gameUI .top .hud{padding:9px 14px;max-width:34vw}
+body.tablet #gameUI .hud strong{font-size:1.2rem!important}
+body.tablet #gameUI .stats{font-size:.85rem}
+body.tablet .left-col #miniMap{width:170px}
+body.tablet #weaponBar{bottom:16px;gap:6px}
+body.tablet #weaponBar .slot{padding:7px 14px;font-size:.82rem}
+body.tablet #weaponBar .slot b{font-size:1rem}
+body.tablet .heart,body.tablet .heart i::before{width:30px;height:28px}
+body.tablet #armorBar .track{width:140px;height:9px}
+body.tablet #settingsGame{width:48px;height:48px;font-size:1.5rem;top:12px;right:14px}
+body.tablet #cameraMode{top:72px!important;font-size:.85rem!important;padding:8px 14px!important}
+body.tablet #tankButton{top:122px;font-size:.85rem;padding:8px 14px!important}
+/* iPad held upright: weapons sit above the thumb buttons */
+@media (orientation:portrait){body.tablet #weaponBar{bottom:272px!important}body.tablet .bottom .hud{bottom:330px;max-width:70vw}body.tablet #ammo{bottom:330px}body.tablet #ammo,body.tablet .bottom .hud{transition:none}}
+body.touch-ui .left-col .map-frame{margin-left:calc(-1 * max(10px,env(safe-area-inset-left)))}
+#result.victory h2{color:#ffd23f;text-shadow:0 0 24px #ffb30066}
 </style>
 </head>
 <body>
@@ -264,14 +307,14 @@ body.help-done .controls,body.help-done #mouseAimTip{display:none!important}
   <div id="fear" aria-hidden="true"></div><button id="settingsGame" aria-label="Pause and settings" title="Pause and settings (Esc)">⚙︎</button><div id="mouseAimTip" hidden>🖱 Mouse aim ON · press <b>Esc</b> to get your mouse back</div><div id="callouts" aria-live="polite"></div>
   <aside id="ammo" hidden aria-label="Bullets"><p class="eyebrow">Bullets</p><div><b id="ammoCount">0</b><span id="ammoMax">/ 0</span></div><div id="ammoBullets"></div><small id="ammoHint"></small></aside>
   <div class="top">
-    <div class="left-col"><div class="hud"><p class="eyebrow" id="playerLabel"></p><strong id="levelLabel"></strong><div class="stats"><span id="diamonds" class="stat gem"></span><span id="health" class="stat coin"></span><span id="monsterHealth" hidden></span><span id="playerWeapon" hidden></span></div></div><figure class="map-frame"><figcaption><span>Map</span><span>N ↑</span></figcaption><canvas id="miniMap" aria-label="Map of explored passages. The gold dot is your location."></canvas></figure></div>
+    <div class="left-col"><div class="hud"><p class="eyebrow" id="playerLabel"></p><strong id="levelLabel"></strong><div class="stats"><span id="diamonds" class="stat gem"></span><span id="health" class="stat coin"></span><span id="monsterHealth" hidden></span><span id="playerWeapon" hidden></span></div></div><figure class="map-frame"><figcaption><span>Map</span><span>N ↑</span></figcaption><canvas id="miniMap" aria-label="Map of explored passages. The gold dot is your location. The door is the exit gate: red is locked, green is open."></canvas></figure></div>
     <div class="navigation"><div class="toolbar"><button id="scopeButton" class="compact">🔭 Scope (Z)</button></div></div>
   </div>
   <div class="crosshair" aria-hidden="true"></div>
   <div id="bossBar" hidden aria-hidden="true"><b id="bossName"></b><div class="track"><i id="bossFill"></i></div><small id="bossNumbers"></small></div>
   
   <div class="bottom">
-    <div class="hud"><p class="status" id="status" role="status"></p><p class="controls">Move the mouse to aim · W/S or ↑/↓ walk · A/D or ←/→ step sideways · M mouse aim on/off · Scroll to zoom · Esc or ⚙︎ = pause & settings · 1-4 switch weapons · Click or F to shoot · Space jump · Shift dodge roll · C sneak · R reload · V change view</p></div>
+    <div class="hud"><p class="status" id="status" role="status"></p><p class="controls touch-help">Drag on the screen to look and aim · Arrows to walk and turn · Attack to shoot · Tap 1-4 to switch weapons · ⚙︎ to pause</p><p class="controls">Move the mouse to aim · W/S or ↑/↓ walk · A/D or ←/→ step sideways · M mouse aim on/off · Scroll to zoom · Esc or ⚙︎ = pause & settings · 1-4 switch weapons · Click or F to shoot · Space jump · Shift dodge roll · C sneak · R reload · V change view</p></div>
     <div class="touch"><nav aria-label="Move"><button data-key="w" aria-label="Forward">↑</button><button data-key="q" aria-label="Turn left">↺</button><button data-key="s" aria-label="Back">↓</button><button data-key="e" aria-label="Turn right">↻</button></nav><button id="jumpButton">Jump<kbd>Space</kbd></button><button id="dodgeButton">Dodge<kbd>Shift</kbd></button><button id="sneakButton" aria-pressed="false">Sneak<kbd>C</kbd></button><button id="reload">Reload<kbd>R</kbd></button><button id="cameraMode">First person<kbd>V</kbd></button><button id="tankButton" hidden>Tank<kbd>T</kbd></button><button id="attack">Attack<kbd>F</kbd></button></div>
     <nav id="weaponBar" aria-label="Weapons"></nav><div id="vitals" aria-label="Your health and armor"><div id="tankBar" hidden><span class="shield">🪖</span><div class="track"><i id="tankFill"></i></div><small id="tankText"></small></div><div id="hearts"></div><div id="armorBar" hidden><span class="shield">🛡</span><div class="track"><i id="armorFill"></i></div><small id="armorText"></small></div></div>
   </div>
