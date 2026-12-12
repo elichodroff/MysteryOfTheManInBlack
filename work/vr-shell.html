@@ -197,10 +197,7 @@ body.help-done .controls,body.help-done #mouseAimTip{display:none!important}
 @media (max-height:540px){#tankButton{position:fixed;right:8px;top:86px;width:auto!important;height:auto!important;border-radius:16px!important;padding:5px 10px!important}#tankBar .track{width:80px}}
 #ammo.cannon{border-color:#a7b56c}#ammo.cannon #ammoMax{font-size:.7rem;letter-spacing:.08em;text-transform:uppercase}
 
-body.cinematic #gameUI>:not(#callouts){visibility:hidden!important}
-body.cinematic::before,body.cinematic::after{content:"";position:fixed;left:0;right:0;height:11vh;background:#000;z-index:14;animation:bars .6s ease-out}
-body.cinematic::before{top:0}body.cinematic::after{bottom:0}
-@keyframes bars{from{height:0}}
+
 
 #homeTitle{pointer-events:auto;cursor:default;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 #cheatBox{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;background:#100e0cf2;border:1px solid #c9a86a88;border-radius:10px;padding:10px 12px;box-shadow:0 10px 40px #000a;animation:cheatUp .3s ease-out;max-width:calc(100vw - 24px)}

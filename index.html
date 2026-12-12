@@ -197,10 +197,7 @@ body.help-done .controls,body.help-done #mouseAimTip{display:none!important}
 @media (max-height:540px){#tankButton{position:fixed;right:8px;top:86px;width:auto!important;height:auto!important;border-radius:16px!important;padding:5px 10px!important}#tankBar .track{width:80px}}
 #ammo.cannon{border-color:#a7b56c}#ammo.cannon #ammoMax{font-size:.7rem;letter-spacing:.08em;text-transform:uppercase}
 
-body.cinematic #gameUI>:not(#callouts){visibility:hidden!important}
-body.cinematic::before,body.cinematic::after{content:"";position:fixed;left:0;right:0;height:11vh;background:#000;z-index:14;animation:bars .6s ease-out}
-body.cinematic::before{top:0}body.cinematic::after{bottom:0}
-@keyframes bars{from{height:0}}
+
 
 #homeTitle{pointer-events:auto;cursor:default;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 #cheatBox{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;background:#100e0cf2;border:1px solid #c9a86a88;border-radius:10px;padding:10px 12px;box-shadow:0 10px 40px #000a;animation:cheatUp .3s ease-out;max-width:calc(100vw - 24px)}
@@ -12914,7 +12911,6 @@ function resumeLevel() {
   world.visible = true;
   setScene(levels[current].theme);
   applyMood(levels[current]);
-  if (skyOpen) { openSky(); scene.fog.density = .011; for (const part of caveRoof) part.visible = false; }
   position.copy(saved.position);
   yaw = saved.yaw;
   pitch = saved.pitch;
@@ -13349,7 +13345,6 @@ function play(index) {
   const [x, z, angle] = buildCave(levels[current]);
   setScene(levels[current].theme);
   applyMood(levels[current]);
-  baseFog = scene.fog.density;
   position.set(x, 0, z);
   yaw = angle;
   pitch = -.025;
@@ -13358,15 +13353,8 @@ function play(index) {
   player = avatar(world);
   ammoBank = {};
   equipHands();
-  // the monster hides until you find every gem
-  enemy.dormant = true;
-  enemy.root.visible = false;
-  enemy.giant = false;
-  grow = null;
-  skyOpen = false;
-  stompMark.visible = false;
-  document.body.classList.remove("cinematic");
-  tell("Find " + crystals.length + " " + gemPlural() + ". Something huge is waiting for you…");
+  tell(enemy.dormant ? "Find all " + crystals.length + " " + gemPlural() + ". Then the Crystal Knight will awaken."
+    : "Find " + crystals.length + " " + gemPlural() + " and defeat the " + levels[current].foe + ".");
   updateHud();
   updateCamera();
 }
@@ -13564,18 +13552,6 @@ function drawVitals() {
 const bossBarPoint = new T.Vector3();
 function updateBossBar() {
   const bar = $("bossBar");
-  if (enemy?.giant) {
-    const show = phase === "playing" && enemy.hp > 0 && !grow;
-    bar.hidden = !show;
-    if (!show) return;
-    bar.style.left = innerWidth / 2 + "px";
-    bar.style.top = (innerHeight < 540 ? 95 : 150) + "px";
-    const left = enemy.hp / levels[current].hp;
-    $("bossName").textContent = "GIANT " + levels[current].foe;
-    $("bossFill").style.width = left * 100 + "%";
-    $("bossNumbers").textContent = enemy.hp + " / " + levels[current].hp;
-    return;
-  }
   const near = enemy && phase === "playing" && enemy.hp > 0 && !enemy.dormant && enemy.root.visible !== false &&
     Math.hypot(enemy.root.position.x - position.x, enemy.root.position.z - position.z) < 26 &&
     clearLine(position.x, position.z, enemy.root.position.x, enemy.root.position.z); // not through walls
@@ -13657,7 +13633,6 @@ function wander(dt) {
 }
 function tickMonster(dt) {
   if (enemy.hp <= 0 || enemy.dormant) return;
-  if (enemy.giant) { tickGiant(dt); return; }
   const { root, torso, arms, eyes } = enemy;
   const dx = position.x - root.position.x;
   const dz = position.z - root.position.z;
@@ -13905,7 +13880,7 @@ function rayHitsBoss(maxDistance) {
   }
   if (best === Infinity) return null;
   const point = temp.copy(aimOrigin).addScaledVector(aimDirection, best);
-  return (enemy.giant && point.y > 4.2) || clearLine(position.x, position.z, point.x, point.z) ? best : null;
+  return clearLine(position.x, position.z, point.x, point.z) ? best : null;
 }
 function findMinionHit(spec, closerThan) {
   if (enemy.dormant) return null;
@@ -13969,7 +13944,7 @@ function hitMarker() {
   cross.classList.add("hit");
 }
 function attack(controller = null) {
-  if (phase !== "playing" || grow) return;
+  if (phase !== "playing") return;
   if (tank) { fireCannon(); return; }
   const spec = weapons[prefs.weapon];
   if (time - attackTime < spec.cooldown) return;
@@ -14024,13 +13999,13 @@ function attack(controller = null) {
     bossReach = projection;
     // A bullet that passes through the monster's real body always counts.
     const cameraBack = Math.hypot(aimOrigin.x - position.x, aimOrigin.z - position.z);
-    const bodyHit = alive ? rayHitsBoss((enemy.giant ? Math.max(spec.range, 60) : spec.range) + cameraBack + 1) : null;
+    const bodyHit = alive ? rayHitsBoss(spec.range + cameraBack + 1) : null;
     if (bodyHit !== null) { hits = true; bossReach = bodyHit; }
     if (!hits && pointBlank) { hits = true; bossReach = Math.max(.1, distance - bodySize); }
     minionHit = findMinionHit(spec, hits ? bossReach : Infinity);
     if (minionHit) hits = false;
     const start = new T.Vector3().copy(aimOrigin).addScaledVector(aimDirection, .48);
-    const reach = minionHit ? minionHit.dist : hits ? (enemy.giant ? bossReach : Math.hypot(target.x - start.x, target.z - start.z)) : spec.range;
+    const reach = minionHit ? minionHit.dist : hits ? Math.hypot(target.x - start.x, target.z - start.z) : spec.range;
     let visibleLength = .12;
     while (visibleLength < reach && !solid(start.x + aimDirection.x * visibleLength, start.z + aimDirection.z * visibleLength)) {
       visibleLength += .1;
@@ -14459,7 +14434,7 @@ function smashWall(col, row) {
   }
   // new floor, a roof piece in caves, and broken rubble you can drive over
   mesh(world, box, smashLook.floor, cx, -.115, cz, cell + .03, .22, cell + .03).receiveShadow = true;
-  if (smashLook.roof && !skyOpen) mesh(world, ceilingGeo, smashLook.roof, cx, 4, cz, 1.95, .6, 1.95);
+  if (smashLook.roof) mesh(world, ceilingGeo, smashLook.roof, cx, 4, cz, 1.95, .6, 1.95);
   for (let i = 0; i < 9; i++) {
     const size = .15 + Math.random() * .35;
     const chunk = mesh(world, ceilingGeo, smashLook.wall, cx + (Math.random() - .5) * 2.6, size * .3, cz + (Math.random() - .5) * 2.6, size, size * .55, size);
@@ -14473,80 +14448,7 @@ function smashWall(col, row) {
   burst("effects", { freq: 600, type: "bandpass", q: .8, peak: .5, length: .9, sweepTo: 150, delay: .05 });
   if (!tank.smashed) { tank.smashed = true; callout("CRUSH!", "streak"); }
 }
-// ---------- The giant monster ----------
-// It hides until you find every gem. Then it grows bigger than the whole maze,
-// smashes through the cave roof, and stomps after you over the walls.
-let grow = null;
-let baseFog = .05;
-let skyOpen = false;
-const stompMat = new T.MeshBasicMaterial({ color: 0xff2a10, transparent: true, opacity: .6, depthWrite: false, side: T.DoubleSide });
-const stompMark = new T.Mesh(new T.RingGeometry(.86, 1, 48), stompMat);
-stompMark.rotation.x = -Math.PI / 2;
-stompMark.visible = false;
-scene.add(stompMark);
-const stompFill = new T.Mesh(new T.CircleGeometry(1, 48), new T.MeshBasicMaterial({ color: 0xff2a10, transparent: true, opacity: .18, depthWrite: false }));
-stompMark.add(stompFill);
-const rocks = [];
-function mazeSize() { return Math.max(map[0].length, map.length) * cell; }
-function startGrow() {
-  const root = enemy.root;
-  root.visible = true;
-  root.rotation.set(0, Math.atan2(-(position.x - root.position.x), -(position.z - root.position.z)), 0);
-  const box = new T.Box3().setFromObject(root);
-  const height = Math.max(.5, box.max.y - box.min.y);
-  const target = clamp(mazeSize() * .6, 18, 34);
-  grow = { t: 0, from: root.scale.x, to: root.scale.x * target / height, height: target, start: camera.position.clone(), broken: false, roared: false };
-  setScope(false);
-  input.clear();
-  attackHeld = false;
-  document.body.classList.add("cinematic");
-  hands.visible = false;
-  tell("The ground is shaking…");
-  tone("monsters", { freq: 38, to: 30, wave: "sawtooth", peak: .5, length: 2.2 });
-  burst("monsters", { freq: 200, peak: .5, length: 2.2 });
-}
-function openSky() {
-  skyOpen = true;
-  vista.visible = true;
-  const theme = levels[current].theme;
-  if (theme === "cave") {
-    scene.background = nightSky;
-    scene.environment = nightSky;
-    sun.color.setHex(0x9fb2ff);
-    sun.intensity = .9;
-    ambient.intensity = Math.max(ambient.intensity, .9);
-  }
-}
-function breakRoof() {
-  grow.broken = true;
-  for (const part of caveRoof) part.visible = false;
-  if (levels[current].theme !== "cave") return;
-  openSky();
-  // chunks of the roof come crashing down
-  const e = enemy.root.position;
-  for (let i = 0; i < 46; i++) {
-    const a = Math.random() * Math.PI * 2, d = Math.random() * mazeSize() * .5;
-    const size = .25 + Math.random() * .7;
-    const rock = mesh(world, ceilingGeo, darkRock, e.x + Math.cos(a) * d, 4.5 + Math.random() * 6, e.z + Math.sin(a) * d, size, size * .7, size);
-    rock.castShadow = true;
-    rock.userData.fall = { v: -Math.random() * 2, spin: (Math.random() - .5) * 4, size };
-    rocks.push(rock);
-  }
-}
-function updateRocks(dt) {
-  for (let i = rocks.length - 1; i >= 0; i--) {
-    const rock = rocks[i], fall = rock.userData.fall;
-    fall.v -= 14 * dt;
-    rock.position.y += fall.v * dt;
-    rock.rotation.x += fall.spin * dt;
-    const floor = fall.size * .35;
-    if (rock.position.y <= floor) {
-      rock.position.y = floor;
-      if (fall.size > .55 && Math.random() < .35) dustCloud(rock.position, .7);
-      rocks.splice(i, 1); // it stays on the floor as rubble
-    }
-  }
-}
+// Dust from crushed walls.
 function dustCloud(at, size = 1) {
   const smoke = [];
   for (let i = 0; i < 5; i++) {
@@ -14556,94 +14458,6 @@ function dustCloud(at, size = 1) {
     smoke.push(puff);
   }
   blasts.push({ light: new T.Object3D(), ball: new T.Mesh(), smoke, size, age: .4 });
-}
-const ease = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
-function growTick(dt) {
-  grow.t += dt;
-  const t = grow.t;
-  const root = enemy.root, e = root.position;
-  const k = ease(clamp((t - 1.2) / 4, 0, 1));
-  root.scale.setScalar(grow.from + (grow.to - grow.from) * k);
-  shake = Math.max(shake, t < 1.2 ? .35 : .6 * (1 - k) + .25);
-  if (t > 1.2 && !grow.broken) { breakRoof(); roarSound(1.6); callout("IT'S GROWING!", "headshot"); }
-  if (t > 4.8 && !grow.roared) { grow.roared = true; roarSound(2); tone("monsters", { freq: 55, to: 28, wave: "sawtooth", peak: .7, length: 2 }); }
-  scene.fog.density = baseFog + (.011 - baseFog) * k;
-  // camera: from your eyes, crane up and back to see the whole monster
-  const ux = position.x - e.x, uz = position.z - e.z, d = Math.hypot(ux, uz) || 1;
-  const c = ease(clamp((t - .8) / 4.4, 0, 1));
-  const far = grow.height * 1.15;
-  camera.position.set(
-    grow.start.x + (e.x + ux / d * far - grow.start.x) * c,
-    grow.start.y + (grow.height * .45 - grow.start.y) * c,
-    grow.start.z + (e.z + uz / d * far - grow.start.z) * c);
-  camera.lookAt(e.x, (grow.height * .55) * Math.max(.08, k), e.z);
-  if (shake > 0) { camera.position.x += (Math.random() - .5) * shake * .15; camera.position.y += (Math.random() - .5) * shake * .15; }
-  player.root.visible = c > .05;
-  enemy.animate?.(time, false);
-  if (t > 6.4) {
-    grow = null;
-    enemy.giant = true;
-    enemy.dormant = false;
-    roared.add(enemy);
-    enemy.nextStomp = time + 2;
-    document.body.classList.remove("cinematic");
-    yaw = Math.atan2(-(e.x - position.x), -(e.z - position.z));
-    pitch = .45;
-    callout("GIANT " + levels[current].foe.toUpperCase(), "ace");
-    tell("Shoot the GIANT " + levels[current].foe + "! When a red circle shows under you, RUN out of it or roll (Shift)!");
-    updateHud();
-  }
-}
-function tickGiant(dt) {
-  const root = enemy.root;
-  const dx = position.x - root.position.x, dz = position.z - root.position.z;
-  const distance = Math.hypot(dx, dz);
-  let turn = Math.atan2(-dx, -dz) - root.rotation.y;
-  turn = Math.atan2(Math.sin(turn), Math.cos(turn));
-  root.rotation.y += turn * Math.min(1, dt * 1.2);
-  const reach = enemy.root.scale.x * .5;
-  // it steps right over the walls to follow you, but stays inside the maze
-  const walking = distance > Math.max(6, reach) && !enemy.stomp;
-  if (walking) {
-    const step = 1.5 * dt;
-    const w = (map[0].length - 1) * cell, h = (map.length - 1) * cell;
-    root.position.x = clamp(root.position.x + dx / distance * step, 0, w);
-    root.position.z = clamp(root.position.z + dz / distance * step, 0, h);
-    if (Math.sin(time * 3.2) > .97) { shake = Math.max(shake, .35); if (!enemy.thud || time - enemy.thud > .5) { enemy.thud = time; tone("monsters", { freq: 50, to: 30, peak: .5, length: .35 }); } }
-  }
-  if (!enemy.stomp && time > enemy.nextStomp) {
-    enemy.stomp = { t: 0, x: position.x, z: position.z };
-    stompMark.position.set(position.x, .06, position.z);
-    stompMark.scale.setScalar(2.6);
-    stompMark.visible = true;
-    sfx.swipe();
-    callout("RUN!", "headshot");
-  }
-  const { arms, eyes } = enemy;
-  const [calm, warn] = enemy.eyeMats || [eye, warningEye];
-  if (enemy.stomp) {
-    const stomp = enemy.stomp;
-    stomp.t += dt;
-    stompMat.opacity = .35 + .35 * Math.abs(Math.sin(stomp.t * 12));
-    for (const arm of arms) arm.rotation.x = stomp.t < 1.5 ? -.2 - stomp.t * 1.2 : .6;
-    if (stomp.t >= 1.5 && !stomp.hit) {
-      stomp.hit = true;
-      shake = 1.4;
-      tone("monsters", { freq: 60, to: 22, peak: 1, length: .9 });
-      burst("monsters", { freq: 400, peak: .8, length: .6, sweepTo: 80 });
-      dustCloud(stompMark.position, 2.4);
-      const away = Math.hypot(position.x - stomp.x, position.z - stomp.z);
-      if (away < 2.6) { if (safeFromHits()) dodged(); else damagePlayer(); }
-      else tell("Missed you! Shoot it!");
-    }
-    if (stomp.t > 2.2) {
-      enemy.stomp = null;
-      stompMark.visible = false;
-      enemy.nextStomp = time + Math.max(1.6, 3.6 - current * .3) + Math.random() * 1.5;
-    }
-  } else for (const arm of arms) arm.rotation.x = -.14;
-  for (const item of eyes) item.material = enemy.stomp ? warn : calm;
-  enemy.animate?.(time, walking);
 }
 function hurtBoss(damage) {
   hitMarker();
@@ -14656,8 +14470,7 @@ function hurtBoss(damage) {
     registerKill(true);
     if (lostTo === current) { lostTo = null; setTimeout(revenge, 1300); }
     for (const minion of enemy.minionList || []) if (minion.alive) { minion.alive = false; minion.body.visible = false; }
-    enemy.root.position.y = enemy.giant ? 0 : .34;
-    if (enemy.giant) { stompMark.visible = false; enemy.stomp = null; shake = 2; setTimeout(() => { shake = 1.5; tone("monsters", { freq: 45, to: 20, peak: 1, length: 1.4 }); }, 700); }
+    enemy.root.position.y = .34;
     const reward = [15, 25, 35, 50, 70, 150][current] ?? 20;
     prefs.coins += reward;
     save();
@@ -14677,7 +14490,7 @@ function move(dt, forward, strafe, heading) {
   const dz = (-Math.cos(heading) * forward - Math.sin(heading) * strafe) * speed;
   const x = position.x + dx;
   const z = position.z + dz;
-  const nearEnemy = (px, pz) => enemy.hp > 0 && !enemy.dormant && !enemy.giant && Math.hypot(px - enemy.root.position.x, pz - enemy.root.position.z) < (tank ? 1.5 : .72);
+  const nearEnemy = (px, pz) => enemy.hp > 0 && !enemy.dormant && Math.hypot(px - enemy.root.position.x, pz - enemy.root.position.z) < (tank ? 1.5 : .72);
   if (tank) { if (!canStand(x, position.z, body)) crushWalls(x, position.z, body); if (!canStand(position.x, z, body)) crushWalls(position.x, z, body); }
   if (canStand(x, position.z, body) && !nearEnemy(x, position.z)) position.x = x;
   if (canStand(position.x, z, body) && !nearEnemy(position.x, z)) position.z = z;
@@ -14694,7 +14507,11 @@ function move(dt, forward, strafe, heading) {
       collected++;
       updateHud();
       tell(collected === crystals.length && enemy.hp === 0 ? "All gems found. The gate is open." : gemName() + " found! " + (crystals.length - collected ? (crystals.length - collected) + " more to go." : ""));
-      if (enemy.dormant && collected === crystals.length && enemy.hp > 0) startGrow();
+      if (enemy.dormant && collected === crystals.length) {
+        enemy.dormant = false;
+        enemy.root.visible = true;
+        tell("The Crystal Knight has awoken! Defeat it to escape the summit.");
+      }
     }
   }
   if (treasure?.visible && Math.hypot(treasure.position.x - position.x, treasure.position.z - position.z) < .7) {
@@ -15101,7 +14918,7 @@ function frame(timestamp) {
     const forward = Number(input.has("w")) - Number(input.has("s"));
     const sideways = Number(input.has("d")) - Number(input.has("a"));
     if (renderer.xr.isPresenting) updateVR(dt);
-    else if (phase === "playing" && !grow) {
+    else if (phase === "playing") {
       yaw += (Number(input.has("q")) - Number(input.has("e"))) * dt * 2.4;
       if ((forward || sideways) && dodgeTime === 0) move(dt, forward, sideways, yaw);
       updateMoves(dt);
@@ -15112,8 +14929,7 @@ function frame(timestamp) {
       updateCamera();
       // hold to keep firing: only machine guns, submachine guns and assault rifles are automatic
       if (!renderer.xr.isPresenting && (input.has("fire") || attackHeld) && autoGuns.has(prefs.weapon)) attack();
-      if (grow) growTick(dt); else tickMonster(dt);
-      updateRocks(dt);
+      tickMonster(dt);
       if (tank) updateTank(dt);
       updateBlasts(dt);
       const step = forward || sideways ? Math.sin(time * 11) * .42 : 0;
