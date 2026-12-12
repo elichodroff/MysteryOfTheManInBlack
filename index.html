@@ -102,7 +102,7 @@ body[data-screen=levels] #lobby .missions{align-content:start;overflow:auto;padd
   #gameUI .hud strong{font-size:.9rem!important;margin:1px 0}
   #gameUI .stats{font-size:.66rem;gap:1px 7px}#playerWeapon{display:none}
   #gameUI .eyebrow{font-size:.58rem}
-  .map-frame,#mouseAim,#gear,.controls{display:none!important}
+  #mouseAim,#gear,.controls{display:none!important}
   .toolbar{gap:4px;flex-direction:column;align-items:flex-end}
   .toolbar button{min-height:30px;padding:3px 9px;font-size:.7rem}
   #weaponBar{top:6px;gap:3px}
@@ -179,7 +179,7 @@ body.help-done .controls,body.help-done #mouseAimTip{display:none!important}
   #vitals{grid-area:vit;position:static!important;justify-self:end}
 }
 @media (pointer:coarse){.touch kbd{display:none}}
-@media (max-height:540px){.left-col .map-frame{display:none!important}#cameraMode{position:fixed;right:8px;top:46px;bottom:auto!important;font-size:.68rem!important;width:auto!important;height:auto!important;border-radius:16px!important;padding:5px 10px!important}}
+@media (max-height:540px){.left-col .map-frame{display:block!important;margin-top:4px;padding:3px 5px 4px 8px}.left-col .map-frame figcaption{display:none}.left-col #miniMap{width:96px;margin-top:0}#cameraMode{position:fixed;right:8px;top:46px;bottom:auto!important;font-size:.68rem!important;width:auto!important;height:auto!important;border-radius:16px!important;padding:5px 10px!important}}
 
 /* Weapons screen: picked weapons get a check mark; hover stays subtle */
 .gun-card{position:relative}.gun-card:hover{border-color:#ffffff55;background:#221d16}
