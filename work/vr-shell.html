@@ -188,6 +188,19 @@ body.help-done .controls,body.help-done #mouseAimTip{display:none!important}
 
 .callout.revenge{color:#ff2a1a;font-size:clamp(3rem,10vw,6.5rem);text-shadow:0 0 34px #ff2a1acc,0 5px 0 #000;animation:pop 2.4s ease-out forwards}
 .callout.karma{color:#ffd23f;font-size:clamp(2.4rem,8vw,5rem);text-shadow:0 0 30px #ffb300,0 4px 0 #000;animation:pop 2.4s ease-out forwards}
+
+#tankBar{display:flex;align-items:center;gap:7px;background:#1b1f12cc;border:1px solid #8a9a5b;border-radius:4px;padding:3px 8px}#tankBar[hidden]{display:none}
+#tankBar .track{width:130px;height:8px;background:#232622;border-radius:2px;overflow:hidden}#tankFill{display:block;height:100%;background:linear-gradient(#a7b56c,#55602f);transition:width .25s}
+#tankBar small{color:#dfe6c8;font-size:.7rem;min-width:84px;text-align:right}
+#tankButton{background:#2f3a1c!important;border-color:#a7b56c!important;color:#e9f0cf}#tankButton[hidden]{display:none!important}
+.tank-row{border-color:#a7b56c!important;background:#1e2414!important}
+@media (max-height:540px){#tankButton{position:fixed;right:8px;top:86px;width:auto!important;height:auto!important;border-radius:16px!important;padding:5px 10px!important}#tankBar .track{width:80px}}
+#ammo.cannon{border-color:#a7b56c}#ammo.cannon #ammoMax{font-size:.7rem;letter-spacing:.08em;text-transform:uppercase}
+
+body.cinematic #gameUI>:not(#callouts){visibility:hidden!important}
+body.cinematic::before,body.cinematic::after{content:"";position:fixed;left:0;right:0;height:11vh;background:#000;z-index:14;animation:bars .6s ease-out}
+body.cinematic::before{top:0}body.cinematic::after{bottom:0}
+@keyframes bars{from{height:0}}
 </style>
 </head>
 <body>
@@ -247,8 +260,8 @@ body.help-done .controls,body.help-done #mouseAimTip{display:none!important}
   
   <div class="bottom">
     <div class="hud"><p class="status" id="status" role="status"></p><p class="controls">Move the mouse to aim · W/S or ↑/↓ walk · A/D or ←/→ step sideways · M mouse aim on/off · Scroll to zoom · Esc or ⚙︎ = pause & settings · 1-4 switch weapons · Click or F to shoot · Space jump · Shift dodge roll · C sneak · R reload · V change view</p></div>
-    <div class="touch"><nav aria-label="Move"><button data-key="w" aria-label="Forward">↑</button><button data-key="q" aria-label="Turn left">↺</button><button data-key="s" aria-label="Back">↓</button><button data-key="e" aria-label="Turn right">↻</button></nav><button id="jumpButton">Jump<kbd>Space</kbd></button><button id="dodgeButton">Dodge<kbd>Shift</kbd></button><button id="sneakButton" aria-pressed="false">Sneak<kbd>C</kbd></button><button id="reload">Reload<kbd>R</kbd></button><button id="cameraMode">First person<kbd>V</kbd></button><button id="attack">Attack<kbd>F</kbd></button></div>
-    <nav id="weaponBar" aria-label="Weapons"></nav><div id="vitals" aria-label="Your health and armor"><div id="hearts"></div><div id="armorBar" hidden><span class="shield">🛡</span><div class="track"><i id="armorFill"></i></div><small id="armorText"></small></div></div>
+    <div class="touch"><nav aria-label="Move"><button data-key="w" aria-label="Forward">↑</button><button data-key="q" aria-label="Turn left">↺</button><button data-key="s" aria-label="Back">↓</button><button data-key="e" aria-label="Turn right">↻</button></nav><button id="jumpButton">Jump<kbd>Space</kbd></button><button id="dodgeButton">Dodge<kbd>Shift</kbd></button><button id="sneakButton" aria-pressed="false">Sneak<kbd>C</kbd></button><button id="reload">Reload<kbd>R</kbd></button><button id="cameraMode">First person<kbd>V</kbd></button><button id="tankButton" hidden>Tank<kbd>T</kbd></button><button id="attack">Attack<kbd>F</kbd></button></div>
+    <nav id="weaponBar" aria-label="Weapons"></nav><div id="vitals" aria-label="Your health and armor"><div id="tankBar" hidden><span class="shield">🪖</span><div class="track"><i id="tankFill"></i></div><small id="tankText"></small></div><div id="hearts"></div><div id="armorBar" hidden><span class="shield">🛡</span><div class="track"><i id="armorFill"></i></div><small id="armorText"></small></div></div>
   </div>
 </section>
 <div id="result" hidden><div class="endcard"><h2 id="resultTitle"></h2><p id="resultCopy"></p><button class="launch" id="resultAction"></button><button id="returnGear">Character</button></div></div>

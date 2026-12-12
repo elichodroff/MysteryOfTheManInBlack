@@ -216,7 +216,7 @@ const gearItems = {
   tacticalGloves: { slot: "socks", name: "Tactical gloves", need: 1, price: 10, bonus: 1, about: "Hard knuckle guards for a strong grip", color: 0x23251f },
   kneePads: { slot: "socks", name: "Knee & elbow pads", need: 3, price: 25, bonus: 1, about: "Hard pads so you can dive and roll", color: 0x2e3328 }
 };
-const prefs = { graphics: "auto", custom: { ...customDefault }, character: "amin", outfit: "trail", weapon: "netherite", unlocked: 0, coins: 0, owned: ["none"], armor: "none", gear: {}, loadout: { s1: "knife", s2: "glock", s3: "ak", s4: "sniper" }, slot: "s3", mouseAim: true, sound: { master: 80, music: 45, guns: 80, monsters: 85, effects: 70, muted: false } };
+const prefs = { graphics: "auto", custom: { ...customDefault }, character: "amin", outfit: "trail", weapon: "netherite", unlocked: 0, coins: 0, owned: ["none"], armor: "none", gear: {}, loadout: { s1: "knife", s2: "glock", s3: "ak", s4: "sniper" }, slot: "s3", mouseAim: true, tanks: 0, sound: { master: 80, music: 45, guns: 80, monsters: 85, effects: 70, muted: false } };
 try {
   const previous = JSON.parse(localStorage.getItem("mountain-vr-v1")) || {};
   if (Object.hasOwn(characters, previous.character)) prefs.character = previous.character;
@@ -228,6 +228,7 @@ try {
     slotNames.forEach((slot, i) => { prefs.loadout[slot] = picks[i] ?? null; });
   }
   if (typeof previous.mouseAim === "boolean") prefs.mouseAim = previous.mouseAim;
+  if (Number.isInteger(previous.tanks)) prefs.tanks = clamp(previous.tanks, 0, 99);
   if (loadoutSlots[previous.slot]) prefs.slot = previous.slot;
   if (previous.sound && typeof previous.sound === "object") {
     for (const key of ["master", "music", "guns", "monsters", "effects"]) if (Number.isFinite(previous.sound[key])) prefs.sound[key] = clamp(previous.sound[key], 0, 100);
@@ -1797,16 +1798,72 @@ function updateSnow(dt) {
   snowfallGeo.attributes.position.needsUpdate = true;
 }
 
-function makeDiamond(x, z) {
-  const [body, edge, glint] = diamondMats[current];
-  const there = group(world, x, 1.05, z);
-  mesh(there, crystalCore, body, 0, 0, 0, .92, 1.62, .92).rotation.y = .38;
-  mesh(there, crystalEdge, edge, 0, 0, 0, 1, 1.59, 1).rotation.y = .38;
-  for (let i = 0; i < 5; i++) {
-    const angle = i * 2 * Math.PI / 5;
-    mesh(there, cone, glint, Math.cos(angle) * .51, .09 * Math.sin(i * 3), Math.sin(angle) * .51, .028, .14, .025).rotation.z = angle;
+// Every level hides a different real gem, cut the way jewelers cut it.
+const gems = [
+  { name: "Golden topaz", plural: "golden topazes", cut: "brilliant", color: 0xffb21e, glow: 0xff9a00, shine: .35, glint: 0xffe6a0 },
+  { name: "Amethyst", cut: "cluster", color: 0x8d3cff, glow: 0x6a1fd0, shine: .4, glint: 0xd9b8ff },
+  { name: "Sapphire", cut: "emerald", color: 0x1d4fe0, glow: 0x0f3ab8, shine: .45, glint: 0xa8c8ff },
+  { name: "Fire ruby", plural: "fire rubies", cut: "oval", color: 0x9a0012, glow: 0x7a0008, shine: 1, glint: 0xff5030 },
+  { name: "Moonstone", cut: "cabochon", color: 0xdfe8ff, glow: 0x8fa8ff, shine: .5, glint: 0xe8f0ff },
+  { name: "Diamond", cut: "brilliant", color: 0xf2f8ff, glow: 0x9ccfff, shine: .3, glint: 0xffffff }
+];
+const gemName = () => (gems[current] || gems[0]).name;
+const gemPlural = () => (gems[current] || gems[0]).plural || gemName().toLowerCase() + "s";
+const gemMats = gems.map(gem => [
+  new T.MeshPhysicalMaterial({ color: gem.color, metalness: gem.cut === "cabochon" ? 0 : .3, roughness: gem.cut === "cabochon" ? .35 : .04,
+    clearcoat: 1, clearcoatRoughness: .02, emissive: gem.glow, emissiveIntensity: gem.shine, flatShading: gem.cut !== "cabochon",
+    iridescence: gem.cut === "cabochon" ? 1 : .3, iridescenceIOR: 1.6, sheen: gem.cut === "cabochon" ? 1 : 0, sheenColor: new T.Color(0x9fc0ff), envMapIntensity: 2.2 }),
+  new T.MeshBasicMaterial({ color: gem.glint, transparent: true, opacity: .55, blending: T.AdditiveBlending, depthWrite: false }),
+  new T.MeshStandardMaterial({ color: 0x4a4440, roughness: .95, bumpMap: rockTexture, bumpScale: .03 })
+]);
+const gemShapes = {
+  crown: new T.CylinderGeometry(.19, .34, .13, 16, 1),
+  pavilion: new T.ConeGeometry(.34, .4, 16, 1),
+  stepTop: new T.CylinderGeometry(.21, .3, .1, 8, 1),
+  stepBottom: new T.ConeGeometry(.3, .26, 8, 1),
+  prism: new T.CylinderGeometry(.07, .07, .4, 6, 1),
+  tip: new T.ConeGeometry(.07, .12, 6, 1),
+  oval: new T.IcosahedronGeometry(.27, 1),
+  dome: new T.SphereGeometry(.28, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2),
+  rock: lumpy(new T.IcosahedronGeometry(.22, 1), .25, 9)
+};
+function makeGem(parent, index) {
+  const gem = gems[index] || gems[0];
+  const [stone, sparkle, rock] = gemMats[index] || gemMats[0];
+  const add = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => mesh(parent, geo, mat, x, y, z, sx, sy, sz);
+  if (gem.cut === "brilliant") {           // round brilliant: flat table on top, pointed bottom
+    add(gemShapes.crown, stone, 0, .065, 0);
+    add(gemShapes.pavilion, stone, 0, -.2, 0).rotation.x = Math.PI;
+  } else if (gem.cut === "emerald") {      // step cut: an eight-sided slab
+    add(gemShapes.stepTop, stone, 0, .05, 0, 1.25, 1, .85);
+    add(gemShapes.stepBottom, stone, 0, -.13, 0, 1.25, 1, .85).rotation.x = Math.PI;
+  } else if (gem.cut === "oval") {         // faceted oval
+    add(gemShapes.oval, stone, 0, 0, 0, .95, 1.25, .75);
+  } else if (gem.cut === "cabochon") {     // polished dome, glows softly from inside
+    add(gemShapes.dome, stone, 0, -.06, 0, 1, 1.15, .8);
+    add(gemShapes.dome, stone, 0, -.06, 0, 1, -.5, .8);
+  } else {                                 // amethyst: crystal points growing out of a rock
+    add(gemShapes.rock, rock, 0, -.2, 0, 1.1, .6, 1.1);
+    [[0, 0, 0, 1.2], [.1, .05, .2, .85], [-.1, -.06, -.25, .75], [.08, -.09, .3, .65], [-.07, .1, .35, .7]].forEach(([x, z, lean, size]) => {
+      const point = group(parent, x, -.15, z);
+      point.rotation.set(lean, 0, -lean * .8);
+      mesh(point, gemShapes.prism, stone, 0, .2 * size, 0, size, size, size);
+      mesh(point, gemShapes.tip, stone, 0, .46 * size, 0, size, size, size);
+    });
   }
-  const marker = mesh(world, ring, diamondMats[current][2], x, .048, z, .54, .54, .54);
+  // little sparkles
+  for (let i = 0; i < 4; i++) {
+    const angle = i * Math.PI / 2 + .4;
+    const glint = mesh(parent, cone, sparkle, Math.cos(angle) * .38, .12 * Math.sin(i * 2.3), Math.sin(angle) * .38, .018, .1, .018);
+    glint.rotation.z = angle;
+  }
+  return gem;
+}
+function makeDiamond(x, z) {
+  const there = group(world, x, 1.05, z);
+  makeGem(there, current);
+  there.scale.setScalar(1.15);
+  const marker = mesh(world, ring, gemMats[current]?.[1] || diamondMats[current][2], x, .048, z, .54, .54, .54);
   marker.rotation.x = -Math.PI / 2;
   crystals.push({ root: there, marker, taken: false });
 }
@@ -3226,7 +3283,9 @@ function buildEnemy(x, z, spec) {
   return boss;
 }
 
+var caveRoof = [];
 function buildCave(spec) {
+  caveRoof = [];
   world.traverse(item => { if (item.isInstancedMesh) item.dispose(); });
   world.clear();
   crystals = [];
@@ -3364,6 +3423,7 @@ function buildCave(spec) {
       instance.setColorAt(index, tint.setRGB(lt, lt, lt));
     });
     world.add(instance);
+    return instance;
   }
   if (brick) {
     batch(box, brickWall, blocks);
@@ -3376,8 +3436,7 @@ function buildCave(spec) {
     batch(box, (theme === "cliffs" || theme === "trail") ? snowRock : wetFloor, floorRock);
   }
   if (!outdoor) {
-    batch(ceilingGeo, darkRock, roof);
-    batch(spikeGeo, dripstone, hanging, true);
+    caveRoof = [batch(ceilingGeo, darkRock, roof), batch(spikeGeo, dripstone, hanging, true)].filter(Boolean);
     batch(spikeGeo, dripstone, rising);
   }
   batch(flatStone, rock, scatter);
@@ -3746,7 +3805,36 @@ function updateShop() {
         () => { prefs.gear[slot] = key; updateGear(); },
         () => { delete prefs.gear[slot]; updateGear(); }))));
   }
+  blocks.unshift(tankShopBlock());
   $("shopList").replaceChildren(...blocks);
+}
+function tankShopBlock() {
+  const block = document.createElement("div");
+  const title = document.createElement("h3");
+  title.textContent = "Vehicles";
+  const row = document.createElement("div");
+  row.className = "shop-row tank-row";
+  const text = document.createElement("div");
+  const name = document.createElement("strong");
+  name.textContent = "🪖 Battle tank · one use";
+  const info = document.createElement("small");
+  info.textContent = "Call it in with T during a level. Huge cannon (12 damage, blasts everything near where it hits), thick armor that takes 10 hits for you, lasts 60 seconds. Each tank works once. You have " + prefs.tanks + ".";
+  text.append(name, info);
+  const button = document.createElement("button");
+  button.className = "launch";
+  button.textContent = "Buy · " + TANK_PRICE + " coins";
+  button.disabled = prefs.coins < TANK_PRICE;
+  button.addEventListener("click", () => {
+    if (prefs.coins < TANK_PRICE) return;
+    prefs.coins -= TANK_PRICE;
+    prefs.tanks++;
+    save();
+    sfx.diamond();
+    updateGear();
+  });
+  row.append(text, button);
+  block.append(title, row);
+  return block;
 }
 function updateArmory() {
   const count = pickedCount();
@@ -3868,6 +3956,7 @@ function resumeLevel() {
   world.visible = true;
   setScene(levels[current].theme);
   applyMood(levels[current]);
+  if (skyOpen) { openSky(); scene.fog.density = .011; for (const part of caveRoof) part.visible = false; }
   position.copy(saved.position);
   yaw = saved.yaw;
   pitch = saved.pitch;
@@ -4251,9 +4340,10 @@ function updateHud() {
   $("diamonds").textContent = collected + " / " + crystals.length;
   $("diamonds").title = "Diamonds found";
   $("health").textContent = prefs.coins;
+  updateTankUi();
   $("health").title = "Coins";
   drawVitals();
-  $("monsterHealth").textContent = enemy.dormant ? "Crystal Knight asleep" : enemy.hp ? levels[current].foe + " " + enemy.hp + "/" + levels[current].hp : "Monster defeated";
+  $("monsterHealth").textContent = enemy.dormant ? "Monster hidden" : enemy.hp ? levels[current].foe + " " + enemy.hp + "/" + levels[current].hp : "Monster defeated";
   $("playerWeapon").textContent = weapons[prefs.weapon].name;
 }
 function updateCameraButton() {
@@ -4262,6 +4352,7 @@ function updateCameraButton() {
 function play(index) {
   if (needWeapons()) return;
   pausedLevel = null;
+  removeTank();
   // mouse aim is on by default (needs a click, so it works right after Play is pressed)
   if (prefs.mouseAim && matchMedia("(pointer: fine)").matches && !renderer.xr.isPresenting) lockMouse();
   helpClock = 0;
@@ -4300,6 +4391,7 @@ function play(index) {
   const [x, z, angle] = buildCave(levels[current]);
   setScene(levels[current].theme);
   applyMood(levels[current]);
+  baseFog = scene.fog.density;
   position.set(x, 0, z);
   yaw = angle;
   pitch = -.025;
@@ -4308,8 +4400,15 @@ function play(index) {
   player = avatar(world);
   ammoBank = {};
   equipHands();
-  tell(enemy.dormant ? "Find all " + crystals.length + " diamonds. Then the Crystal Knight will awaken."
-    : "Find " + crystals.length + " diamonds and defeat the " + levels[current].foe + ".");
+  // the monster hides until you find every gem
+  enemy.dormant = true;
+  enemy.root.visible = false;
+  enemy.giant = false;
+  grow = null;
+  skyOpen = false;
+  stompMark.visible = false;
+  document.body.classList.remove("cinematic");
+  tell("Find " + crystals.length + " " + gemPlural() + ". Something huge is waiting for you…");
   updateHud();
   updateCamera();
 }
@@ -4361,6 +4460,7 @@ function lobby() {
   input.clear();
   updateGear();
   updateLevels();
+  if (tank) tank.engine.gain.value = 0;
   $("resumeLevel").hidden = !pausedLevel;
   if (pausedLevel) $("resumeLevel").textContent = "▶ Resume " + levels[current].name;
 }
@@ -4374,6 +4474,7 @@ function revenge() {
 }
 function end(won) {
   lostTo = won ? null : current;
+  removeTank();
   if (document.pointerLockElement) { leavingLock = true; document.exitPointerLock(); }
   phase = won ? "cleared" : "defeated";
   input.clear();
@@ -4412,15 +4513,15 @@ function updateCamera() {
   } else {
     rig.position.set(0, 0, 0);
     rig.rotation.y = 0;
-    const eyeHeight = ((sneaking ? 1.12 : 1.64) - (dodgeTime > 0 ? .45 : 0)) * heroSize + playerY;
-    const retreat = zoom < .3 || scoped ? 0 : zoom;
+    const eyeHeight = tank ? 2.55 : ((sneaking ? 1.12 : 1.64) - (dodgeTime > 0 ? .45 : 0)) * heroSize + playerY;
+    const retreat = tank ? 5.4 : zoom < .3 || scoped ? 0 : zoom;
     let distance = 0;
     for (let d = .07; d <= retreat; d += .07) {
       if (!canStand(position.x - look.x * d, position.z - look.z * d, .13)) break;
       distance = d;
     }
     camera.position.set(position.x - look.x * distance, eyeHeight + distance * .32, position.z - look.z * distance);
-    camera.rotation.set(pitch - distance * .057 + kickPitch, yaw, 0);
+    camera.rotation.set(pitch - distance * (tank ? .075 : .057) + kickPitch, yaw, 0);
     if (shake > 0) {
       const power = Math.min(1, shake) * .06;
       camera.position.x += (Math.random() - .5) * power;
@@ -4428,8 +4529,8 @@ function updateCamera() {
       camera.rotation.z = (Math.random() - .5) * power * .6;
     }
     if (dodgeTime > 0) camera.rotation.z += Math.sin((1 - dodgeTime / .32) * Math.PI) * .25 * (dodgeMove.sideways || 1);
-    player.root.visible = distance > .68;
-    hands.visible = !player.root.visible;
+    player.root.visible = distance > .68 && !tank;
+    hands.visible = !player.root.visible && !tank;
   }
   player.root.position.copy(position);
   player.root.position.y = playerY;
@@ -4445,13 +4546,13 @@ const dodgeMove = { forward: 0, sideways: 0 };
 const onGround = () => playerY <= .001;
 const safeFromHits = () => dodgeSafe > 0;
 function jump() {
-  if (phase !== "playing" || !onGround() || renderer.xr.isPresenting) return;
+  if (tank || phase !== "playing" || !onGround() || renderer.xr.isPresenting) return;
   jumpSpeed = 5.2;
   if (sneaking) setSneak(false);
   burst("effects", { freq: 500, peak: .2, length: .12, sweepTo: 1200 });
 }
 function dodge() {
-  if (phase !== "playing" || time < dodgeReady || renderer.xr.isPresenting) return;
+  if (tank || phase !== "playing" || time < dodgeReady || renderer.xr.isPresenting) return;
   let forward = Number(input.has("w")) - Number(input.has("s"));
   let sideways = Number(input.has("d")) - Number(input.has("a"));
   if (!forward && !sideways) forward = -1;
@@ -4505,6 +4606,18 @@ function drawVitals() {
 const bossBarPoint = new T.Vector3();
 function updateBossBar() {
   const bar = $("bossBar");
+  if (enemy?.giant) {
+    const show = phase === "playing" && enemy.hp > 0 && !grow;
+    bar.hidden = !show;
+    if (!show) return;
+    bar.style.left = innerWidth / 2 + "px";
+    bar.style.top = (innerHeight < 540 ? 95 : 150) + "px";
+    const left = enemy.hp / levels[current].hp;
+    $("bossName").textContent = "GIANT " + levels[current].foe;
+    $("bossFill").style.width = left * 100 + "%";
+    $("bossNumbers").textContent = enemy.hp + " / " + levels[current].hp;
+    return;
+  }
   const near = enemy && phase === "playing" && enemy.hp > 0 && !enemy.dormant && enemy.root.visible !== false &&
     Math.hypot(enemy.root.position.x - position.x, enemy.root.position.z - position.z) < 26 &&
     clearLine(position.x, position.z, enemy.root.position.x, enemy.root.position.z); // not through walls
@@ -4526,6 +4639,7 @@ function updateBossBar() {
   $("bossNumbers").textContent = enemy.hp + " / " + levels[current].hp;
 }
 function damagePlayer() {
+  if (tank) { hitTank(); return; }
   // Armor takes the hit first. The more armor you wear, the less of a heart you lose.
   // With no armor left, every hit costs a whole heart.
   if (armor > 0) {
@@ -4585,6 +4699,7 @@ function wander(dt) {
 }
 function tickMonster(dt) {
   if (enemy.hp <= 0 || enemy.dormant) return;
+  if (enemy.giant) { tickGiant(dt); return; }
   const { root, torso, arms, eyes } = enemy;
   const dx = position.x - root.position.x;
   const dz = position.z - root.position.z;
@@ -4717,7 +4832,7 @@ function makeHeldWeapon() {
   heldWeapon.rotation.x = blade ? -.29 : -.05;
 }
 function switchWeapon(slot) {
-  if (phase !== "playing" || !loadoutSlots[slot] || slot === prefs.slot) return;
+  if (tank || phase !== "playing" || !loadoutSlots[slot] || slot === prefs.slot) return;
   ammoBank[prefs.weapon] = ammo;
   setScope(false);
   prefs.slot = slot;
@@ -4757,8 +4872,19 @@ function resetAmmo() {
   updateAmmo();
 }
 function updateAmmo() {
-  const size = magazines[prefs.weapon];
   const panel = $("ammo");
+  panel.classList.toggle("cannon", Boolean(tank));
+  if (tank) {
+    const ready = time - tank.lastShot >= 1.5;
+    panel.hidden = false;
+    $("ammoCount").textContent = ready ? "1" : "…";
+    $("ammoMax").textContent = "cannon";
+    $("ammoHint").textContent = ready ? "Cannon ready! Click or F" : "Loading shell…";
+    panel.classList.remove("empty", "low");
+    $("ammoBullets").replaceChildren();
+    return;
+  }
+  const size = magazines[prefs.weapon];
   panel.hidden = !size;
   $("reload").hidden = !size;
   if (!size) return;
@@ -4775,6 +4901,7 @@ function updateAmmo() {
   [...bullets.children].forEach((bullet, index) => bullet.classList.toggle("spent", index >= full));
 }
 function reload() {
+  if (tank) return;
   const size = magazines[prefs.weapon];
   if (!size || phase !== "playing" || time < reloadUntil || ammo === size) return;
   reloadUntil = time + reloadTimes[prefs.weapon];
@@ -4820,7 +4947,7 @@ function rayHitsBoss(maxDistance) {
   }
   if (best === Infinity) return null;
   const point = temp.copy(aimOrigin).addScaledVector(aimDirection, best);
-  return clearLine(position.x, position.z, point.x, point.z) ? best : null;
+  return (enemy.giant && point.y > 4.2) || clearLine(position.x, position.z, point.x, point.z) ? best : null;
 }
 function findMinionHit(spec, closerThan) {
   if (enemy.dormant) return null;
@@ -4884,7 +5011,8 @@ function hitMarker() {
   cross.classList.add("hit");
 }
 function attack(controller = null) {
-  if (phase !== "playing") return;
+  if (phase !== "playing" || grow) return;
+  if (tank) { fireCannon(); return; }
   const spec = weapons[prefs.weapon];
   if (time - attackTime < spec.cooldown) return;
   if (magazines[prefs.weapon]) {
@@ -4938,16 +5066,20 @@ function attack(controller = null) {
     bossReach = projection;
     // A bullet that passes through the monster's real body always counts.
     const cameraBack = Math.hypot(aimOrigin.x - position.x, aimOrigin.z - position.z);
-    const bodyHit = alive ? rayHitsBoss(spec.range + cameraBack + 1) : null;
+    const bodyHit = alive ? rayHitsBoss((enemy.giant ? Math.max(spec.range, 60) : spec.range) + cameraBack + 1) : null;
     if (bodyHit !== null) { hits = true; bossReach = bodyHit; }
     if (!hits && pointBlank) { hits = true; bossReach = Math.max(.1, distance - bodySize); }
     minionHit = findMinionHit(spec, hits ? bossReach : Infinity);
     if (minionHit) hits = false;
     const start = new T.Vector3().copy(aimOrigin).addScaledVector(aimDirection, .48);
-    const reach = minionHit ? minionHit.dist : hits ? Math.hypot(target.x - start.x, target.z - start.z) : spec.range;
+    const reach = minionHit ? minionHit.dist : hits ? (enemy.giant ? bossReach : Math.hypot(target.x - start.x, target.z - start.z)) : spec.range;
     let visibleLength = .12;
     while (visibleLength < reach && !solid(start.x + aimDirection.x * visibleLength, start.z + aimDirection.z * visibleLength)) {
       visibleLength += .1;
+    }
+    if (!hits && !minionHit && visibleLength < reach) {
+      const pellets = spec.base === "shotgun" ? 5 : 1;
+      for (let i = 0; i < pellets; i++) bulletHole(start, aimDirection, visibleLength, pellets > 1 ? .06 : 0, spec);
     }
     tracer.position.copy(start).addScaledVector(aimDirection, visibleLength * .5);
     tracer.quaternion.setFromUnitVectors(upAxis, aimDirection);
@@ -4996,6 +5128,509 @@ function attack(controller = null) {
       sfx.headshot();
     }
   }
+  hurtBoss(damage);
+}
+
+// ---------- The battle tank ----------
+const TANK_PRICE = 100;
+let tank = null;
+const tankPaint = new T.MeshStandardMaterial({ color: 0x4a5130, roughness: .78, metalness: .35, bumpMap: rockTexture, bumpScale: .025 });
+const tankDark = new T.MeshStandardMaterial({ color: 0x2c3020, roughness: .8, metalness: .35 });
+const trackSteel = new T.MeshStandardMaterial({ color: 0x252525, roughness: .9, metalness: .55, bumpMap: rockTexture, bumpScale: .04 });
+const wheelRubber = new T.MeshStandardMaterial({ color: 0x1a1a1a, roughness: .95 });
+const tankGlass = new T.MeshStandardMaterial({ color: 0x0b1418, roughness: .1, metalness: .8 });
+function buildTank() {
+  const root = group(world);
+  const hull = group(root);
+  // lower hull, deck over the tracks, sloped front and back plates
+  mesh(hull, roundBox(), tankPaint, 0, .62, 0, .86, .3, 1.95);
+  mesh(hull, roundBox(), tankPaint, 0, .95, .05, 1.16, .07, 1.92);
+  mesh(hull, roundBox(), tankPaint, 0, .78, -2.08, .86, .05, .42).rotation.x = -.95;
+  mesh(hull, roundBox(), tankPaint, 0, .78, 2.02, .86, .05, .25).rotation.x = .7;
+  // tracks: steel links, road wheels, drive sprocket and idler
+  const wheels = [];
+  for (const side of [-1, 1]) {
+    mesh(hull, roundBox(), trackSteel, side * .98, .56, 0, .2, .07, 2.02);   // top run
+    mesh(hull, roundBox(), trackSteel, side * .98, .1, 0, .2, .07, 1.75);    // ground run
+    for (let i = 0; i < 26; i++) mesh(hull, roundBox(), tankDark, side * .98, .64, -1.95 + i * .156, .21, .015, .03);
+    for (let i = 0; i < 6; i++) {
+      const wheel = mesh(hull, roundCyl, wheelRubber, side * .98, .3, -1.45 + i * .58, .27, .2, .27);
+      wheel.rotation.z = Math.PI / 2;
+      mesh(wheel, roundCyl, tankPaint, 0, side * .52, 0, .55, .05, .55);
+      wheels.push(wheel);
+    }
+    for (const z of [-1.9, 1.9]) {
+      const end = mesh(hull, roundCyl, tankDark, side * .98, .38, z, .3, .22, .3);
+      end.rotation.z = Math.PI / 2;
+      wheels.push(end);
+    }
+    // armored side skirts and tool boxes
+    mesh(hull, roundBox(), tankPaint, side * 1.18, .72, -.1, .025, .2, 1.85);
+    mesh(hull, roundBox(), tankDark, side * 1.0, 1.08, 1.3, .12, .08, .35);
+  }
+  // headlights, tow hooks, exhaust grille
+  for (const side of [-1, 1]) {
+    mesh(hull, roundCyl, tankGlass, side * .62, .98, -1.98, .07, .05, .07).rotation.x = Math.PI / 2;
+    mesh(hull, torusGeo(), tankDark, side * .5, .42, -2.02, .07, .07, .1).rotation.y = Math.PI / 2;
+  }
+  for (let i = 0; i < 6; i++) mesh(hull, roundBox(), tankDark, -.5 + i * .2, 1.03, 1.65, .07, .015, .22);
+  // turret: angular armor, gun mantlet, long main gun with a muzzle brake
+  const turret = group(root, 0, 1.02, .15);
+  mesh(turret, roundBox(), tankPaint, 0, .26, .1, .78, .25, .95);
+  mesh(turret, roundBox(), tankPaint, 0, .22, -.95, .62, .19, .22).rotation.x = .35;
+  mesh(turret, roundBox(), tankPaint, 0, .26, 1.08, .7, .2, .2);
+  mesh(turret, roundBox(), tankDark, 0, .24, -1.17, .2, .14, .12);
+  const barrel = group(turret, 0, .24, -1.25);
+  mesh(barrel, roundCyl, tankPaint, 0, 0, -1.55, .075, 3.1, .075).rotation.x = Math.PI / 2;
+  mesh(barrel, roundCyl, tankPaint, 0, 0, -1.2, .11, .5, .11).rotation.x = Math.PI / 2;   // fume extractor
+  mesh(barrel, roundCyl, tankDark, 0, 0, -3.05, .12, .26, .12).rotation.x = Math.PI / 2;  // muzzle brake
+  const tip = group(barrel, 0, 0, -3.2);
+  // commander's hatch with a machine gun, sights, smoke launchers, antenna, stowage
+  mesh(turret, roundCyl, tankDark, .32, .54, .35, .26, .08, .26);
+  mesh(turret, roundCyl, tankPaint, .32, .6, .35, .22, .04, .22);
+  mesh(turret, roundCyl, tankDark, .32, .7, .05, .022, .6, .022).rotation.x = Math.PI / 2;
+  mesh(turret, roundBox(), tankGlass, -.38, .56, -.55, .1, .07, .08);
+  for (const side of [-1, 1]) for (let i = 0; i < 3; i++) {
+    mesh(turret, roundCyl, tankDark, side * .82, .4, -.55 + i * .11, .045, .18, .045).rotation.x = -1.1;
+  }
+  mesh(turret, roundCyl, tankDark, -.55, 1.25, .95, .008, 1.5, .008);
+  mesh(turret, roundBox(), tankDark, .45, .3, 1.32, .26, .12, .1);
+  root.traverse(part => { if (part.isMesh) { part.castShadow = true; part.receiveShadow = true; } });
+  // engine: a low diesel rumble
+  const a = sound();
+  const engine = a ? a.createGain() : { gain: { value: 0 } };
+  if (a) {
+    const source = noise(a);
+    source.loop = true;
+    const filter = a.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value = 110;
+    filter.Q.value = 3;
+    const throb = a.createOscillator();
+    throb.frequency.value = 9;
+    const throbDepth = a.createGain();
+    throbDepth.gain.value = .25;
+    engine.gain.value = 0;
+    source.connect(filter).connect(engine).connect(bus.effects);
+    throb.connect(throbDepth).connect(engine.gain);
+    source.start();
+    throb.start();
+    engine.stopAll = () => { try { source.stop(); throb.stop(); } catch {} };
+  }
+  return { root, hull, turret, barrel, tip, wheels, engine, hp: 10, maxHp: 10, left: 60, lastShot: -9, kick: 0, last: position.clone(), heading: yaw };
+}
+function toggleTank() {
+  if (phase !== "playing") return;
+  if (tank) { leaveTank("You climbed out of the tank."); return; }
+  if (prefs.tanks < 1) { tell("No tank. Buy one in the Armor shop for " + TANK_PRICE + " coins."); return; }
+  prefs.tanks--;
+  save();
+  setScope(false);
+  if (sneaking) setSneak(false);
+  tank = buildTank();
+  tank.root.position.copy(position);
+  tank.hull.rotation.y = yaw;
+  callout("TANK DEPLOYED", "streak");
+  gunshot({ crack: .2, blast: .5, blastHz: 600, blastLen: .6, punch: .9, punchHz: 60, punchLen: .5, room: .6 });
+  tell("Tank ready! Click or F to fire the cannon. It takes the hits for you. Press T to climb out.");
+  updateHud();
+}
+function leaveTank(message) {
+  if (!tank) return;
+  removeTank();
+  if (message) tell(message);
+  updateHud();
+}
+function removeTank() {
+  if (!tank) return;
+  tank.engine.stopAll?.();
+  tank.root.removeFromParent();
+  tank = null;
+  updateTankUi();
+  updateAmmo();
+}
+function hitTank() {
+  tank.hp--;
+  sfx.armorHit();
+  shake = Math.max(shake, .5);
+  if (tank.hp <= 0) {
+    explode(tank.root.position.clone().setY(1.2), 1.4);
+    callout("TANK DESTROYED", "headshot");
+    leaveTank("Your tank was destroyed! You jumped out just in time.");
+  } else {
+    tell("The tank's armor took the hit! " + tank.hp + " hits left.");
+    updateTankUi();
+  }
+}
+function updateTank(dt) {
+  tank.left -= dt;
+  if (tank.left <= 0) { leaveTank("The tank ran out of fuel. Back on foot, soldier!"); return; }
+  const moved = Math.hypot(position.x - tank.last.x, position.z - tank.last.z);
+  if (moved > .002) {
+    // the hull turns to face where it drives (it can back up too)
+    const heading = Math.atan2(-(position.x - tank.last.x), -(position.z - tank.last.z));
+    let turn = heading - tank.hull.rotation.y;
+    turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+    if (Math.abs(turn) > Math.PI / 2) turn = Math.atan2(Math.sin(turn + Math.PI), Math.cos(turn + Math.PI));
+    tank.hull.rotation.y += turn * Math.min(1, dt * 4);
+    for (const wheel of tank.wheels) wheel.rotation.x += moved / .27 * (Math.abs(turn) > Math.PI / 2 ? -1 : 1);
+  }
+  tank.last.copy(position);
+  tank.root.position.set(position.x, Math.sin(time * 30) * .004, position.z);
+  tank.turret.rotation.y = yaw - tank.hull.rotation.y;
+  tank.turret.position.set(Math.sin(tank.hull.rotation.y) * -.15, 1.02, Math.cos(tank.hull.rotation.y) * .15);
+  tank.turret.rotation.order = "YXZ";
+  tank.kick = Math.max(0, tank.kick - dt * 3);
+  tank.barrel.position.z = -1.25 + tank.kick * .35;
+  tank.barrel.rotation.x = clamp(pitch, -.12, .3);
+  updateAmmo();
+  if (tank.engine.gain.value !== undefined) tank.engine.gain.value = (moved > .002 ? .55 : .3) * (phase === "playing" ? 1 : 0);
+  updateTankUi();
+}
+function updateTankUi() {
+  const bar = $("tankBar"), button = $("tankButton");
+  if (!bar) return;
+  bar.hidden = !tank;
+  if (tank) {
+    $("tankFill").style.width = tank.hp / tank.maxHp * 100 + "%";
+    $("tankText").textContent = "Tank " + tank.hp + "/" + tank.maxHp + " · " + Math.ceil(tank.left) + "s";
+  }
+  button.hidden = !tank && prefs.tanks < 1;
+  button.firstChild.textContent = tank ? "Exit tank" : "Tank ×" + prefs.tanks;
+}
+// Explosions: a fireball, a flash and smoke.
+const blasts = [];
+const fireballMat = new T.MeshBasicMaterial({ color: 0xffa040, transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false });
+const blastSmokeMat = new T.MeshStandardMaterial({ color: 0x2b2722, transparent: true, depthWrite: false, roughness: 1 });
+function explode(at, size = 1) {
+  const light = new T.PointLight(0xff9a40, 60 * size, 14 * size);
+  light.position.copy(at);
+  world.add(light);
+  const ball = mesh(world, smooth, fireballMat.clone(), at.x, at.y, at.z, .3, .3, .3);
+  const smoke = [];
+  for (let i = 0; i < 6; i++) {
+    const puff = mesh(world, smooth, blastSmokeMat.clone(), at.x + (Math.random() - .5) * size, at.y + Math.random() * .4, at.z + (Math.random() - .5) * size, .3, .3, .3);
+    puff.userData.rise = .4 + Math.random() * .6;
+    smoke.push(puff);
+  }
+  blasts.push({ light, ball, smoke, size, age: 0 });
+  shake = Math.max(shake, .9);
+}
+function updateBlasts(dt) {
+  for (let i = blasts.length - 1; i >= 0; i--) {
+    const b = blasts[i];
+    b.age += dt;
+    const t = b.age;
+    b.light.intensity = Math.max(0, 60 * b.size * (1 - t / .35));
+    b.ball.scale.setScalar(b.size * (.3 + t * 5));
+    b.ball.material.opacity = Math.max(0, 1 - t / .45);
+    for (const puff of b.smoke) {
+      puff.position.y += puff.userData.rise * dt;
+      puff.scale.setScalar(b.size * (.4 + t * 1.3));
+      puff.material.opacity = Math.max(0, .75 * (1 - t / 2.4));
+    }
+    if (t > 2.4) {
+      for (const thing of [b.light, b.ball, ...b.smoke]) thing.removeFromParent();
+      blasts.splice(i, 1);
+    }
+  }
+}
+function fireCannon() {
+  if (time - tank.lastShot < 1.5) return;
+  tank.lastShot = time;
+  tank.kick = 1;
+  camera.updateWorldMatrix(true, false);
+  camera.getWorldPosition(aimOrigin);
+  camera.getWorldDirection(aimDirection);
+  // big boom, muzzle flash and smoke at the end of the gun
+  gunshot({ crack: 1.4, crackHz: 1100, crackLen: .03, blast: 1.6, blastHz: 1700, blastLen: .7, punch: 1.5, punchHz: 55, punchLen: .45, room: 1.5, drive: 5.5 });
+  burst("effects", { freq: 1300, type: "bandpass", q: 6, peak: .4, length: .08, delay: 1.1 }); // next shell loaded
+  tank.tip.getWorldPosition(flash.position);
+  muzzle.position.copy(flash.position);
+  muzzle.intensity = 40;
+  flash.visible = true;
+  flash.scale.setScalar(2.2);
+  flashLife = .08;
+  const puff = smokes[smokeIndex++ % smokes.length];
+  puff.position.copy(flash.position);
+  puff.visible = true; puff.userData.life = 1; puff.userData.size = 1.4;
+  puff.userData.drift = new T.Vector3(aimDirection.x * .6, .4, aimDirection.z * .6);
+  shake = Math.max(shake, 1);
+  // where does the shell land? the boss, a wall, or far away
+  const alive = enemy.hp > 0 && !enemy.dormant;
+  const target = enemy.root.position;
+  const distance = Math.hypot(target.x - position.x, target.z - position.z);
+  const angle = distance > .01 ? ((target.x - position.x) * aimDirection.x + (target.z - position.z) * aimDirection.z) / (distance * Math.max(.01, Math.hypot(aimDirection.x, aimDirection.z))) : 1;
+  let reach = alive ? rayHitsBoss(40) : null;
+  if (reach === null && alive && distance < 4.5 && angle > .4 && clearLine(position.x, position.z, target.x, target.z)) reach = Math.hypot(target.x - aimOrigin.x, target.z - aimOrigin.z);
+  const hitBoss = reach !== null;
+  if (!hitBoss) {
+    reach = 2;
+    while (reach < 40 && !solid(aimOrigin.x + aimDirection.x * reach, aimOrigin.z + aimDirection.z * reach) && aimOrigin.y + aimDirection.y * reach > 0) reach += .2;
+  }
+  const impact = aimOrigin.clone().addScaledVector(aimDirection, reach);
+  impact.y = Math.max(.3, impact.y);
+  const start = flash.position.clone();
+  tracer.position.copy(start).lerp(impact, .5);
+  tracer.quaternion.setFromUnitVectors(upAxis, temp.copy(impact).sub(start).normalize());
+  tracer.scale.set(3, start.distanceTo(impact), 3);
+  tracer.visible = true;
+  setTimeout(() => { tracer.scale.set(1, 1, 1); }, 120);
+  explode(impact, 1.1);
+  // the blast also takes out minions near where it lands
+  for (const minion of enemy.minionList || []) {
+    if (!minion.alive) continue;
+    minionBox.setFromObject(minion.body);
+    minionBox.getCenter(minionCenter);
+    if (minionCenter.distanceTo(impact) < 3) killMinion(minion);
+  }
+  // a close miss still catches the boss in the blast
+  if (!hitBoss && alive && Math.hypot(target.x - impact.x, target.z - impact.z) < 2.5 + .6 * enemy.root.scale.x) { hurtBoss(6); callout("SPLASH", "kill"); return; }
+  if (!hitBoss) { if (alive) tell("Missed! Aim the cannon at the monster."); return; }
+  if (!roared.has(enemy)) { roared.add(enemy); roarSound(1); }
+  callout("DIRECT HIT", "headshot");
+  hurtBoss(12);
+}
+
+
+// ---------- Bullet holes: a little chipped dent where a shot hits rock ----------
+const holeTexture = (() => {
+  const c = document.createElement("canvas");
+  c.width = c.height = 64;
+  const g = c.getContext("2d");
+  // chipped, lighter rock around the edge
+  g.fillStyle = "rgba(150,140,128,.55)";
+  g.beginPath();
+  for (let i = 0; i < 18; i++) {
+    const a = i / 18 * Math.PI * 2, r = 19 + Math.random() * 11;
+    g.lineTo(32 + Math.cos(a) * r, 32 + Math.sin(a) * r);
+  }
+  g.fill();
+  const hole = g.createRadialGradient(32, 32, 2, 32, 32, 15);
+  hole.addColorStop(0, "rgba(5,4,4,1)");
+  hole.addColorStop(.55, "rgba(25,22,20,.95)");
+  hole.addColorStop(1, "rgba(60,55,50,0)");
+  g.fillStyle = hole;
+  g.beginPath(); g.arc(32, 32, 15, 0, Math.PI * 2); g.fill();
+  // tiny cracks
+  g.strokeStyle = "rgba(10,8,8,.6)";
+  g.lineWidth = 1;
+  for (let i = 0; i < 5; i++) {
+    const a = Math.random() * Math.PI * 2;
+    g.beginPath(); g.moveTo(32 + Math.cos(a) * 9, 32 + Math.sin(a) * 9); g.lineTo(32 + Math.cos(a) * (20 + Math.random() * 9), 32 + Math.sin(a) * (20 + Math.random() * 9)); g.stroke();
+  }
+  const t = new T.CanvasTexture(c);
+  t.colorSpace = T.SRGBColorSpace;
+  return t;
+})();
+const holeMat = new T.MeshStandardMaterial({ map: holeTexture, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -4 });
+const holeGeo = new T.PlaneGeometry(.1, .1);
+const holes = [];
+const holeRay = new T.Raycaster();
+const holeMatrix = new T.Matrix4();
+const holeNormal = new T.Vector3();
+const holeDir = new T.Vector3();
+function bulletHole(origin, direction, distance, spread, spec) {
+  holeDir.copy(direction);
+  if (spread) holeDir.x += (Math.random() - .5) * spread, holeDir.y += (Math.random() - .5) * spread, holeDir.z += (Math.random() - .5) * spread;
+  holeDir.normalize();
+  holeRay.set(origin, holeDir);
+  holeRay.far = distance + .8;
+  const hit = holeRay.intersectObjects(world.children.filter(o => o.isInstancedMesh && o.visible), false)[0];
+  if (!hit?.face) return;
+  holeNormal.copy(hit.face.normal);
+  if (hit.instanceId !== undefined) { hit.object.getMatrixAt(hit.instanceId, holeMatrix); holeNormal.transformDirection(holeMatrix); }
+  holeNormal.transformDirection(hit.object.matrixWorld);
+  if (holeNormal.dot(holeDir) > 0) holeNormal.negate();
+  const mark = new T.Mesh(holeGeo, holeMat);
+  mark.position.copy(hit.point).addScaledVector(holeNormal, .012);
+  mark.lookAt(temp.copy(mark.position).add(holeNormal));
+  mark.rotateZ(Math.random() * Math.PI * 2);
+  const big = spec.kind === "sniper" ? 1.6 : spec.base === "pistol" ? .8 : 1;
+  mark.scale.setScalar(big * (.8 + Math.random() * .45));
+  world.add(mark);
+  holes.push(mark);
+  if (holes.length > 120) holes.shift().removeFromParent();
+  // a little puff of rock dust
+  const puff = smokes[smokeIndex++ % smokes.length];
+  puff.position.copy(mark.position);
+  puff.visible = true; puff.userData.life = .7; puff.userData.size = .14;
+  puff.userData.drift = holeNormal.clone().multiplyScalar(.5);
+  burst("effects", { freq: 3800, type: "bandpass", q: 3, peak: .12, length: .03, delay: Math.min(.15, distance / 340) });
+}
+// ---------- The giant monster ----------
+// It hides until you find every gem. Then it grows bigger than the whole maze,
+// smashes through the cave roof, and stomps after you over the walls.
+let grow = null;
+let baseFog = .05;
+let skyOpen = false;
+const stompMat = new T.MeshBasicMaterial({ color: 0xff2a10, transparent: true, opacity: .6, depthWrite: false, side: T.DoubleSide });
+const stompMark = new T.Mesh(new T.RingGeometry(.86, 1, 48), stompMat);
+stompMark.rotation.x = -Math.PI / 2;
+stompMark.visible = false;
+scene.add(stompMark);
+const stompFill = new T.Mesh(new T.CircleGeometry(1, 48), new T.MeshBasicMaterial({ color: 0xff2a10, transparent: true, opacity: .18, depthWrite: false }));
+stompMark.add(stompFill);
+const rocks = [];
+function mazeSize() { return Math.max(map[0].length, map.length) * cell; }
+function startGrow() {
+  const root = enemy.root;
+  root.visible = true;
+  root.rotation.set(0, Math.atan2(-(position.x - root.position.x), -(position.z - root.position.z)), 0);
+  const box = new T.Box3().setFromObject(root);
+  const height = Math.max(.5, box.max.y - box.min.y);
+  const target = clamp(mazeSize() * .6, 18, 34);
+  grow = { t: 0, from: root.scale.x, to: root.scale.x * target / height, height: target, start: camera.position.clone(), broken: false, roared: false };
+  setScope(false);
+  input.clear();
+  attackHeld = false;
+  document.body.classList.add("cinematic");
+  hands.visible = false;
+  tell("The ground is shaking…");
+  tone("monsters", { freq: 38, to: 30, wave: "sawtooth", peak: .5, length: 2.2 });
+  burst("monsters", { freq: 200, peak: .5, length: 2.2 });
+}
+function openSky() {
+  skyOpen = true;
+  vista.visible = true;
+  const theme = levels[current].theme;
+  if (theme === "cave") {
+    scene.background = nightSky;
+    scene.environment = nightSky;
+    sun.color.setHex(0x9fb2ff);
+    sun.intensity = .9;
+    ambient.intensity = Math.max(ambient.intensity, .9);
+  }
+}
+function breakRoof() {
+  grow.broken = true;
+  for (const part of caveRoof) part.visible = false;
+  if (levels[current].theme !== "cave") return;
+  openSky();
+  // chunks of the roof come crashing down
+  const e = enemy.root.position;
+  for (let i = 0; i < 46; i++) {
+    const a = Math.random() * Math.PI * 2, d = Math.random() * mazeSize() * .5;
+    const size = .25 + Math.random() * .7;
+    const rock = mesh(world, ceilingGeo, darkRock, e.x + Math.cos(a) * d, 4.5 + Math.random() * 6, e.z + Math.sin(a) * d, size, size * .7, size);
+    rock.castShadow = true;
+    rock.userData.fall = { v: -Math.random() * 2, spin: (Math.random() - .5) * 4, size };
+    rocks.push(rock);
+  }
+}
+function updateRocks(dt) {
+  for (let i = rocks.length - 1; i >= 0; i--) {
+    const rock = rocks[i], fall = rock.userData.fall;
+    fall.v -= 14 * dt;
+    rock.position.y += fall.v * dt;
+    rock.rotation.x += fall.spin * dt;
+    const floor = fall.size * .35;
+    if (rock.position.y <= floor) {
+      rock.position.y = floor;
+      if (fall.size > .55 && Math.random() < .35) dustCloud(rock.position, .7);
+      rocks.splice(i, 1); // it stays on the floor as rubble
+    }
+  }
+}
+function dustCloud(at, size = 1) {
+  const smoke = [];
+  for (let i = 0; i < 5; i++) {
+    const puff = mesh(world, smooth, blastSmokeMat.clone(), at.x + (Math.random() - .5) * size, at.y + .2, at.z + (Math.random() - .5) * size, .3, .3, .3);
+    puff.material.color.setHex(0x5a5048);
+    puff.userData.rise = .2 + Math.random() * .4;
+    smoke.push(puff);
+  }
+  blasts.push({ light: new T.Object3D(), ball: new T.Mesh(), smoke, size, age: .4 });
+}
+const ease = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
+function growTick(dt) {
+  grow.t += dt;
+  const t = grow.t;
+  const root = enemy.root, e = root.position;
+  const k = ease(clamp((t - 1.2) / 4, 0, 1));
+  root.scale.setScalar(grow.from + (grow.to - grow.from) * k);
+  shake = Math.max(shake, t < 1.2 ? .35 : .6 * (1 - k) + .25);
+  if (t > 1.2 && !grow.broken) { breakRoof(); roarSound(1.6); callout("IT'S GROWING!", "headshot"); }
+  if (t > 4.8 && !grow.roared) { grow.roared = true; roarSound(2); tone("monsters", { freq: 55, to: 28, wave: "sawtooth", peak: .7, length: 2 }); }
+  scene.fog.density = baseFog + (.011 - baseFog) * k;
+  // camera: from your eyes, crane up and back to see the whole monster
+  const ux = position.x - e.x, uz = position.z - e.z, d = Math.hypot(ux, uz) || 1;
+  const c = ease(clamp((t - .8) / 4.4, 0, 1));
+  const far = grow.height * 1.15;
+  camera.position.set(
+    grow.start.x + (e.x + ux / d * far - grow.start.x) * c,
+    grow.start.y + (grow.height * .45 - grow.start.y) * c,
+    grow.start.z + (e.z + uz / d * far - grow.start.z) * c);
+  camera.lookAt(e.x, (grow.height * .55) * Math.max(.08, k), e.z);
+  if (shake > 0) { camera.position.x += (Math.random() - .5) * shake * .15; camera.position.y += (Math.random() - .5) * shake * .15; }
+  player.root.visible = c > .05;
+  enemy.animate?.(time, false);
+  if (t > 6.4) {
+    grow = null;
+    enemy.giant = true;
+    enemy.dormant = false;
+    roared.add(enemy);
+    enemy.nextStomp = time + 2;
+    document.body.classList.remove("cinematic");
+    yaw = Math.atan2(-(e.x - position.x), -(e.z - position.z));
+    pitch = .45;
+    callout("GIANT " + levels[current].foe.toUpperCase(), "ace");
+    tell("Shoot the GIANT " + levels[current].foe + "! When a red circle shows under you, RUN out of it or roll (Shift)!");
+    updateHud();
+  }
+}
+function tickGiant(dt) {
+  const root = enemy.root;
+  const dx = position.x - root.position.x, dz = position.z - root.position.z;
+  const distance = Math.hypot(dx, dz);
+  let turn = Math.atan2(-dx, -dz) - root.rotation.y;
+  turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+  root.rotation.y += turn * Math.min(1, dt * 1.2);
+  const reach = enemy.root.scale.x * .5;
+  // it steps right over the walls to follow you, but stays inside the maze
+  const walking = distance > Math.max(6, reach) && !enemy.stomp;
+  if (walking) {
+    const step = 1.5 * dt;
+    const w = (map[0].length - 1) * cell, h = (map.length - 1) * cell;
+    root.position.x = clamp(root.position.x + dx / distance * step, 0, w);
+    root.position.z = clamp(root.position.z + dz / distance * step, 0, h);
+    if (Math.sin(time * 3.2) > .97) { shake = Math.max(shake, .35); if (!enemy.thud || time - enemy.thud > .5) { enemy.thud = time; tone("monsters", { freq: 50, to: 30, peak: .5, length: .35 }); } }
+  }
+  if (!enemy.stomp && time > enemy.nextStomp) {
+    enemy.stomp = { t: 0, x: position.x, z: position.z };
+    stompMark.position.set(position.x, .06, position.z);
+    stompMark.scale.setScalar(2.6);
+    stompMark.visible = true;
+    sfx.swipe();
+    callout("RUN!", "headshot");
+  }
+  const { arms, eyes } = enemy;
+  const [calm, warn] = enemy.eyeMats || [eye, warningEye];
+  if (enemy.stomp) {
+    const stomp = enemy.stomp;
+    stomp.t += dt;
+    stompMat.opacity = .35 + .35 * Math.abs(Math.sin(stomp.t * 12));
+    for (const arm of arms) arm.rotation.x = stomp.t < 1.5 ? -.2 - stomp.t * 1.2 : .6;
+    if (stomp.t >= 1.5 && !stomp.hit) {
+      stomp.hit = true;
+      shake = 1.4;
+      tone("monsters", { freq: 60, to: 22, peak: 1, length: .9 });
+      burst("monsters", { freq: 400, peak: .8, length: .6, sweepTo: 80 });
+      dustCloud(stompMark.position, 2.4);
+      const away = Math.hypot(position.x - stomp.x, position.z - stomp.z);
+      if (away < 2.6) { if (safeFromHits()) dodged(); else damagePlayer(); }
+      else tell("Missed you! Shoot it!");
+    }
+    if (stomp.t > 2.2) {
+      enemy.stomp = null;
+      stompMark.visible = false;
+      enemy.nextStomp = time + Math.max(1.6, 3.6 - current * .3) + Math.random() * 1.5;
+    }
+  } else for (const arm of arms) arm.rotation.x = -.14;
+  for (const item of eyes) item.material = enemy.stomp ? warn : calm;
+  enemy.animate?.(time, walking);
+}
+function hurtBoss(damage) {
   hitMarker();
   sfx.hit();
   enemy.hp = Math.max(0, enemy.hp - damage);
@@ -5006,7 +5641,8 @@ function attack(controller = null) {
     registerKill(true);
     if (lostTo === current) { lostTo = null; setTimeout(revenge, 1300); }
     for (const minion of enemy.minionList || []) if (minion.alive) { minion.alive = false; minion.body.visible = false; }
-    enemy.root.position.y = .34;
+    enemy.root.position.y = enemy.giant ? 0 : .34;
+    if (enemy.giant) { stompMark.visible = false; enemy.stomp = null; shake = 2; setTimeout(() => { shake = 1.5; tone("monsters", { freq: 45, to: 20, peak: 1, length: 1.4 }); }, 700); }
     const reward = [15, 25, 35, 50, 70, 150][current] ?? 20;
     prefs.coins += reward;
     save();
@@ -5020,14 +5656,15 @@ function attack(controller = null) {
 
 function move(dt, forward, strafe, heading) {
   const length = Math.max(1, Math.hypot(forward, strafe));
-  const speed = (renderer.xr.isPresenting ? 2.35 : 3.15) * moveSpeedScale() * dt / length;
+  const speed = (renderer.xr.isPresenting ? 2.35 : 3.15) * (tank ? 1.25 : moveSpeedScale()) * dt / length;
+  const body = tank ? .95 : .27; // the tank is about 2.3 m wide
   const dx = (-Math.sin(heading) * forward + Math.cos(heading) * strafe) * speed;
   const dz = (-Math.cos(heading) * forward - Math.sin(heading) * strafe) * speed;
   const x = position.x + dx;
   const z = position.z + dz;
-  const nearEnemy = (px, pz) => enemy.hp > 0 && !enemy.dormant && Math.hypot(px - enemy.root.position.x, pz - enemy.root.position.z) < .72;
-  if (canStand(x, position.z) && !nearEnemy(x, position.z)) position.x = x;
-  if (canStand(position.x, z) && !nearEnemy(position.x, z)) position.z = z;
+  const nearEnemy = (px, pz) => enemy.hp > 0 && !enemy.dormant && !enemy.giant && Math.hypot(px - enemy.root.position.x, pz - enemy.root.position.z) < (tank ? 1.5 : .72);
+  if (canStand(x, position.z, body) && !nearEnemy(x, position.z)) position.x = x;
+  if (canStand(position.x, z, body) && !nearEnemy(position.x, z)) position.z = z;
   if (!openedSecret && (tileAt(position.x + dx * 7, position.z) === "S" || tileAt(position.x, position.z + dz * 7) === "S")) {
     const row = map.findIndex(line => line.includes("S"));
     map[row][map[row].indexOf("S")] = ".";
@@ -5040,12 +5677,8 @@ function move(dt, forward, strafe, heading) {
       diamond.root.visible = diamond.marker.visible = false;
       collected++;
       updateHud();
-      tell(collected === crystals.length && enemy.hp === 0 ? "All diamonds found. The gate is open." : "Diamond recovered.");
-      if (enemy.dormant && collected === crystals.length) {
-        enemy.dormant = false;
-        enemy.root.visible = true;
-        tell("The Crystal Knight has awoken! Defeat it to escape the summit.");
-      }
+      tell(collected === crystals.length && enemy.hp === 0 ? "All gems found. The gate is open." : gemName() + " found! " + (crystals.length - collected ? (crystals.length - collected) + " more to go." : ""));
+      if (enemy.dormant && collected === crystals.length && enemy.hp > 0) startGrow();
     }
   }
   if (treasure?.visible && Math.hypot(treasure.position.x - position.x, treasure.position.z - position.z) < .7) {
@@ -5183,6 +5816,7 @@ $("jumpButton").addEventListener("pointerdown", event => { event.preventDefault(
 $("dodgeButton").addEventListener("pointerdown", event => { event.preventDefault(); dodge(); });
 $("sneakButton").addEventListener("click", () => setSneak(!sneaking));
 $("attack").addEventListener("click", () => attack());
+$("tankButton").addEventListener("click", toggleTank);
 $("attack").addEventListener("pointerdown", event => {
   event.currentTarget.setPointerCapture(event.pointerId);
   attackHeld = true;
@@ -5284,6 +5918,7 @@ addEventListener("keydown", event => {
     if (!event.repeat) jump();
   }
   if (key === "m" && !event.repeat) toggleMouseAim();
+  if (key === "t" && !event.repeat) toggleTank();
   if (key === "z" && !event.repeat) setScope(!scoped);
   const slotKey = Object.keys(loadoutSlots).find(slot => loadoutSlots[slot].key === key);
   if (slotKey && !event.repeat) switchWeapon(slotKey);
@@ -5382,7 +6017,7 @@ function frame(timestamp) {
     const forward = Number(input.has("w")) - Number(input.has("s"));
     const sideways = Number(input.has("d")) - Number(input.has("a"));
     if (renderer.xr.isPresenting) updateVR(dt);
-    else if (phase === "playing") {
+    else if (phase === "playing" && !grow) {
       yaw += (Number(input.has("q")) - Number(input.has("e"))) * dt * 2.4;
       if ((forward || sideways) && dodgeTime === 0) move(dt, forward, sideways, yaw);
       updateMoves(dt);
@@ -5393,7 +6028,10 @@ function frame(timestamp) {
       updateCamera();
       // hold to keep firing: only machine guns, submachine guns and assault rifles are automatic
       if (!renderer.xr.isPresenting && (input.has("fire") || attackHeld) && autoGuns.has(prefs.weapon)) attack();
-      tickMonster(dt);
+      if (grow) growTick(dt); else tickMonster(dt);
+      updateRocks(dt);
+      if (tank) updateTank(dt);
+      updateBlasts(dt);
       const step = forward || sideways ? Math.sin(time * 11) * .42 : 0;
       player.legs[0].rotation.x = step;
       player.legs[1].rotation.x = -step;
