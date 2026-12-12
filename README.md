@@ -49,8 +49,20 @@ cp outputs/mountain-of-death.html index.html
 
 ## Story narrator voice
 
-The story is read by a recorded soldier voice over a radio. To record it with
-a natural Apple voice, run this in Terminal from this folder (Mac only):
+The story is read by a recorded soldier voice over a radio. It uses the
+**Norman** voice from [Piper](https://github.com/rhasspy/piper), a free
+open-source text-to-speech program. The Norman voice is public domain. To
+record it again (for example after changing the story), run this in Terminal
+from this folder (Mac only):
+
+```
+python3 work/make-voice.py --piper norman
+```
+
+Other free Piper voices: `john`, `bryce`, `joe`, `ryan`. Piper installs itself
+into a `.piper/` folder that is not checked in.
+
+To use a natural Apple voice instead:
 
 ```
 python3 work/make-voice.py

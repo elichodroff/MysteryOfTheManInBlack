@@ -11,8 +11,14 @@ What it does:
 3. Rebuilds the game (index.html) with the recordings inside it.
 4. Copies the game to the Desktop, opens it in Chrome, and checks it in to GitHub.
 
+Free natural voice with Piper (no Apple download needed):
+    python3 work/make-voice.py --piper norman
+    Installs Piper (open-source text-to-speech) into .piper/ the first time,
+    downloads the voice, then records with it. Voices: norman, john, bryce, joe
+    (public domain / CC0) and ryan (CC BY-NC-SA 4.0: free for games that aren't sold).
+
 Options:
-    --voice "Name (Premium)"   use a specific installed voice
+    --voice "Name (Premium)"   use a specific installed Apple voice
     --no-push                  build only, don't commit or push to GitHub
 """
 from pathlib import Path
@@ -78,6 +84,23 @@ def story_lines():
     return [text.replace('\\"', '"') for text in re.findall(r'text: "((?:[^"\\]|\\.)*)"', block)]
 
 
+PIPER_VOICES = {"norman": "en_US-norman-medium", "john": "en_US-john-medium", "bryce": "en_US-bryce-medium",
+                "joe": "en_US-joe-medium", "ryan": "en_US-ryan-high"}
+PIPER = ROOT / ".piper"
+
+
+def setup_piper(name):
+    model = PIPER / "voices" / (PIPER_VOICES[name] + ".onnx")
+    if not (PIPER / "bin" / "piper").exists():
+        print("Installing Piper (one time)...")
+        run(sys.executable, "-m", "venv", str(PIPER))
+        run(str(PIPER / "bin" / "pip"), "install", "-q", "piper-tts")
+    if not model.exists():
+        print("Downloading the", name, "voice (one time)...")
+        run(str(PIPER / "bin" / "python"), "-m", "piper.download_voices", "--download-dir", str(PIPER / "voices"), PIPER_VOICES[name])
+    return model
+
+
 def run(*command):
     print("$", " ".join(command))
     subprocess.run(command, check=True)
@@ -88,7 +111,11 @@ def main():
     requested = args[args.index("--voice") + 1] if "--voice" in args else None
     if not GAME.exists():
         sys.exit("Run this from the game's top folder (the one with index.html and work/).")
-    voice = pick_voice(requested) or wait_for_voice(requested)
+    piper_name = args[args.index("--piper") + 1].lower() if "--piper" in args else None
+    if piper_name and piper_name not in PIPER_VOICES:
+        sys.exit("Piper voice must be one of: " + ", ".join(PIPER_VOICES))
+    model = setup_piper(piper_name) if piper_name else None
+    voice = "Piper " + piper_name if piper_name else pick_voice(requested) or wait_for_voice(requested)
     print("\nUsing voice:", voice)
 
     lines = story_lines()
@@ -96,10 +123,15 @@ def main():
     for old in VOICE_DIR.glob("line-*.m4a"):
         old.unlink()
     for number, text in enumerate(lines, 1):
-        raw = VOICE_DIR / f"line-{number:02}.aiff"
+        raw = VOICE_DIR / f"line-{number:02}.{'wav' if model else 'aiff'}"
         clip = VOICE_DIR / f"line-{number:02}.m4a"
         print(f"Recording line {number}/{len(lines)}: {text}")
-        subprocess.run(["say", "-v", voice, "-r", RATE, "-o", str(raw), text], check=True)
+        if model:
+            subprocess.run([str(PIPER / "bin" / "piper"), "-m", str(model), "-f", str(raw),
+                            "--length-scale", "1.05", "--sentence-silence", "0.25"],
+                           input=text, text=True, check=True, stderr=subprocess.DEVNULL)
+        else:
+            subprocess.run(["say", "-v", voice, "-r", RATE, "-o", str(raw), text], check=True)
         # small mono AAC file, works in Chrome and Safari
         subprocess.run(["afconvert", "-f", "m4af", "-d", "aac", "-c", "1", "-b", "64000", str(raw), str(clip)], check=True)
         raw.unlink()

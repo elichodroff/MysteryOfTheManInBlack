@@ -122,14 +122,13 @@ const characters = {
 };
 // Make your own soldier: every choice here can be mixed and matched.
 const designOptions = {
-  uniform: { label: "Uniform", choices: { desert: ["Desert tan", 0xf0cc8a], forest: ["Forest green", 0x6f7a4a], snow: ["Snow white", 0xe6ebf0], night: ["Night black", 0x303236], navy: ["Navy blue", 0x3e4a60], urban: ["Urban gray", 0x8a8d90], woodland: ["Woodland brown", 0x8a6a48] } },
   hat: { label: "Hat", choices: { none: ["None"], beret: ["Red beret"], cap: ["Cap"], jungle: ["Jungle hat"], beanie: ["Beanie"], hood: ["Fur hood"] } },
   face: { label: "Face", choices: { none: ["None"], scarf: ["Face scarf"], mask: ["Ski mask"], gasmask: ["Gas mask"] } },
   eyes: { label: "Eyes", choices: { none: ["None"], night: ["Night goggles"], ski: ["Ski goggles"], shades: ["Sunglasses"] } },
   back: { label: "Back", choices: { none: ["None"], pack: ["Big backpack"], radio: ["Radio pack"], cape: ["Cape"] } },
   chest: { label: "Chest", choices: { none: ["None"], rig: ["Chest rig"], bullets: ["Bullet belt"], knife: ["Chest knife"] } }
 };
-const customDefault = { name: "", uniform: "forest", build: "normal", height: "normal", hat: "cap", face: "none", eyes: "shades", back: "pack", chest: "rig" };
+const customDefault = { name: "", build: "normal", height: "normal", hat: "cap", face: "none", eyes: "shades", back: "pack", chest: "rig" };
 const buildBones = {
   slim: { LeftArm: [.85, 1, .85], RightArm: [.85, 1, .85], LeftForeArm: [.88, 1, .88], RightForeArm: [.88, 1, .88], LeftUpLeg: [.88, 1, .88], RightUpLeg: [.88, 1, .88], Spine1: [.9, 1, .9] },
   normal: {},
@@ -139,8 +138,8 @@ characters.custom = { name: "You", skin: 0xb88a66, hair: 0x2a1d16, stature: 1, t
 function applyCustom() {
   const c = prefs.custom, hero = characters.custom;
   hero.name = c.name.trim() || "You";
-  hero.tint = designOptions.uniform.choices[c.uniform][1];
-  const said = ["uniform", "hat", "face", "eyes", "back", "chest"].map(k => c[k] !== "none" ? designOptions[k].choices[c[k]][0].toLowerCase() : "").filter(Boolean);
+  hero.tint = 0xe6e1d6; // neutral: the Outfit choice sets the uniform color
+  const said = ["hat", "face", "eyes", "back", "chest"].map(k => c[k] !== "none" ? designOptions[k].choices[c[k]][0].toLowerCase() : "").filter(Boolean);
   hero.about = "Your own soldier: " + said.join(", ");
 }
 const outfits = {
@@ -1039,7 +1038,8 @@ function boneSegment(person, bone, from, to, top, bottom, material) {
   if (!a || !b) return;
   const start = a.getWorldPosition(new T.Vector3()), end = b.getWorldPosition(new T.Vector3());
   const length = start.distanceTo(end);
-  const piece = new T.Mesh(limbGeo(top, bottom, 1), material);
+  // add-ons grow with the soldier (heroSize), so they sit on top of the body, not inside it
+  const piece = new T.Mesh(limbGeo(top * heroSize, bottom * heroSize, 1), material);
   piece.castShadow = true;
   person.add(piece);
   piece.position.copy(person.worldToLocal(start.clone().lerp(end, .5)));
@@ -1053,7 +1053,8 @@ function boneBlob(person, bone, name, geometry, material, sx, sy, sz, dy = 0, dz
   const a = bone(name);
   if (!a) return;
   const at = person.worldToLocal(a.getWorldPosition(new T.Vector3()));
-  const piece = mesh(person, geometry, material, at.x + dx, at.y + dy, at.z + dz, sx, sy, sz);
+  const k = heroSize; // add-ons grow with the soldier, so they sit on top of the body, not inside it
+  const piece = mesh(person, geometry, material, at.x + dx * k, at.y + dy * k, at.z + dz * k, sx * k, sy * k, sz * k);
   piece.castShadow = true;
   a.attach(piece);
   return piece;
@@ -1108,44 +1109,44 @@ function customDetails(person, bone) {
   const webbing = cloth(0x3b3a2c);
   const blackMetal = new T.MeshStandardMaterial({ color: 0x1b1c1e, metalness: .6, roughness: .45 });
   const brassMat = new T.MeshStandardMaterial({ color: 0xb08a3a, metalness: .9, roughness: .3 });
-  const uniform = designOptions.uniform.choices[c.uniform][1];
-  const gear = cloth(new T.Color(uniform).multiplyScalar(.6).getHex());
+  const gear = cloth(new T.Color(outfits[prefs.outfit].cloth).multiplyScalar(.75).getHex());
   // Hats
-  if (c.hat === "beret") boneBlob(person, bone, "Head", smooth, cloth(0x8a1a1a), .13, .045, .13, .14, .01)?.rotation.set(0, 0, -.25);
+  if (c.hat === "beret") boneBlob(person, bone, "Head", smooth, cloth(0x8a1a1a), .155, .05, .155, .24, .02)?.rotation.set(0, 0, -.22);
   if (c.hat === "cap") {
     const cap = cloth(0x1d1f22);
-    boneBlob(person, bone, "Head", hairCapGeo, cap, .125, .12, .13, .05, .0)?.rotation.set(-.2, 0, 0);
-    boneBlob(person, bone, "Head", roundCyl, cap, .09, .008, .07, .09, -.13);
+    boneBlob(person, bone, "Head", hairCapGeo, cap, .155, .12, .16, .15, .01)?.rotation.set(-.1, 0, 0);
+    boneBlob(person, bone, "Head", roundCyl, cap, .1, .008, .08, .19, -.18);
   }
   if (c.hat === "jungle") {
     const hat = cloth(0x4a5236);
-    boneBlob(person, bone, "Head", roundCyl, hat, .22, .012, .22, .15, 0);
-    boneBlob(person, bone, "Head", roundCyl, hat, .12, .09, .12, .2, 0);
+    boneBlob(person, bone, "Head", roundCyl, hat, .25, .012, .25, .16, 0);
+    boneBlob(person, bone, "Head", roundCyl, hat, .155, .1, .155, .21, 0);
   }
-  if (c.hat === "beanie") boneBlob(person, bone, "Head", hairCapGeo, new T.MeshStandardMaterial({ color: 0x3a3d40, roughness: 1, bumpMap: hairStrands, bumpScale: 1 }), .13, .15, .135, .04, .0)?.rotation.set(-.15, 0, 0);
+  if (c.hat === "beanie") boneBlob(person, bone, "Head", hairCapGeo, new T.MeshStandardMaterial({ color: 0x3a3d40, roughness: 1, bumpMap: hairStrands, bumpScale: 1 }), .165, .16, .17, .11, .01)?.rotation.set(-.12, 0, 0);
   if (c.hat === "hood") {
-    boneBlob(person, bone, "Head", torusGeo(), new T.MeshStandardMaterial({ color: 0xd9cdb8, roughness: 1, bumpMap: hairStrands, bumpScale: 2 }), .13, .15, .1, .0, .01);
-    boneBlob(person, bone, "Head", hairCapGeo, gear, .15, .17, .16, .0, .05)?.rotation.set(.6, 0, 0);
+    boneBlob(person, bone, "Head", torusGeo(), new T.MeshStandardMaterial({ color: 0xd9cdb8, roughness: 1, bumpMap: hairStrands, bumpScale: 2 }), .115, .13, .05, .17, -.15);
+    boneBlob(person, bone, "Head", hairCapGeo, gear, .17, .17, .18, .1, .02);
   }
   // Face
-  if (c.face === "scarf") boneBlob(person, bone, "Head", smooth, cloth(0x6b5a45), .11, .07, .1, -.07, -.03);
-  if (c.face === "mask") boneBlob(person, bone, "Head", smooth, cloth(0x141518), .105, .11, .1, -.02, -.03);
+  if (c.face === "scarf") boneBlob(person, bone, "Head", smooth, cloth(0x6b5a45), .15, .08, .14, -.01, -.05);
+  if (c.face === "mask") boneBlob(person, bone, "Head", smooth, cloth(0x141518), .15, .1, .145, .12, -.04);
   if (c.face === "gasmask") {
     const rubber = new T.MeshStandardMaterial({ color: 0x151515, roughness: .55 });
-    boneBlob(person, bone, "Head", smooth, rubber, .1, .1, .085, .0, -.05);
-    for (const x of [-1, 1]) boneBlob(person, bone, "Head", roundCyl, rubber, .035, .05, .035, -.06, -.12, x * .065)?.rotation.set(Math.PI / 2 - .4, 0, x * .5);
+    boneBlob(person, bone, "Head", smooth, rubber, .11, .1, .08, .13, -.12);
+    for (const x of [-.04, .04]) boneBlob(person, bone, "Head", roundCyl, new T.MeshStandardMaterial({ color: 0x2a3a40, metalness: .8, roughness: .1 }), .028, .006, .028, .18, -.195, x)?.rotation.set(Math.PI / 2, 0, 0);
+    for (const x of [-1, 1]) boneBlob(person, bone, "Head", roundCyl, rubber, .03, .045, .03, .08, -.18, x * .06)?.rotation.set(Math.PI / 2 - .4, 0, x * .5);
   }
   // Eyes
   if (c.eyes === "night") {
     const red = new T.MeshBasicMaterial({ color: 0xff2a2a, toneMapped: false });
-    boneBlob(person, bone, "Head", roundBox(), blackMetal, .06, .016, .03, .05, -.12);
-    for (const x of [-.03, .03]) boneBlob(person, bone, "Head", roundCyl, red, .016, .012, .016, .05, -.15, x)?.rotation.set(Math.PI / 2, 0, 0);
+    boneBlob(person, bone, "Head", roundBox(), blackMetal, .075, .02, .03, .19, -.18);
+    for (const x of [-.035, .035]) boneBlob(person, bone, "Head", roundCyl, red, .016, .014, .016, .19, -.21, x)?.rotation.set(Math.PI / 2, 0, 0);
   }
-  if (c.eyes === "ski") boneBlob(person, bone, "Head", roundBox(), new T.MeshStandardMaterial({ color: 0xff8a20, metalness: .7, roughness: .05, emissive: 0x401800 }), .075, .025, .02, .04, -.13);
+  if (c.eyes === "ski") boneBlob(person, bone, "Head", roundBox(), new T.MeshStandardMaterial({ color: 0xff8a20, metalness: .7, roughness: .05, emissive: 0x401800 }), .1, .028, .02, .19, -.185);
   if (c.eyes === "shades") {
     const lens = new T.MeshStandardMaterial({ color: 0x0a0a0c, metalness: .9, roughness: .05 });
-    for (const x of [-.035, .035]) boneBlob(person, bone, "Head", roundBox(), lens, .03, .016, .008, .04, -.125, x);
-    boneBlob(person, bone, "Head", roundBox(), blackMetal, .1, .004, .004, .048, -.126);
+    for (const x of [-.045, .045]) boneBlob(person, bone, "Head", roundBox(), lens, .035, .018, .008, .19, -.185, x);
+    boneBlob(person, bone, "Head", roundBox(), blackMetal, .13, .005, .005, .2, -.187);
   }
   // Back
   if (c.back === "pack") {
@@ -1162,7 +1163,8 @@ function customDetails(person, bone) {
     if (shoulders) {
       const at = person.worldToLocal(shoulders.getWorldPosition(new T.Vector3()));
       const cape = new T.Mesh(new T.CylinderGeometry(.17, .24, .72, 24, 6, true, -Math.PI * .42, Math.PI * .84), new T.MeshStandardMaterial({ color: 0x1e2329, map: fabricTexture(), roughness: .95, side: T.DoubleSide }));
-      cape.position.set(at.x, at.y - .3, at.z - .02);
+      cape.position.set(at.x, at.y - .3 * heroSize, at.z - .02 * heroSize);
+      cape.scale.setScalar(heroSize);
       cape.castShadow = true;
       person.add(cape);
       shoulders.attach(cape);
@@ -1264,7 +1266,8 @@ function heroDetails(person, bone) {
     if (shoulders) {
       const at = person.worldToLocal(shoulders.getWorldPosition(new T.Vector3()));
       const cape = new T.Mesh(new T.CylinderGeometry(.17, .24, .72, 24, 6, true, -Math.PI * .42, Math.PI * .84), cloak);
-      cape.position.set(at.x, at.y - .3, at.z - .02);
+      cape.position.set(at.x, at.y - .3 * heroSize, at.z - .02 * heroSize);
+      cape.scale.setScalar(heroSize);
       cape.castShadow = true;
       person.add(cape);
       shoulders.attach(cape);
@@ -1421,7 +1424,10 @@ let current = 0;
 let selected = 0;
 let collected = 0;
 let health = 5;
-const maxHealth = () => 5 + armors[prefs.armor].bonus + Object.values(prefs.gear).reduce((sum, key) => sum + (gearItems[key]?.bonus || 0), 0);
+const maxHealth = () => 5; // everyone has 5 hearts
+// Armor points: armor and gear soak up hits before your hearts do.
+const maxArmor = () => armors[prefs.armor].bonus + Object.values(prefs.gear).reduce((sum, key) => sum + (gearItems[key]?.bonus || 0), 0);
+let armor = 0;
 let openedSecret = false;
 let foundTreasure = false;
 let yaw = 0;
@@ -2182,7 +2188,7 @@ function chain(parent, material, count, length, radius, taper, bend, bands) {
   return joints;
 }
 
-// 1. Golden Wyrm: a giant armored centipede-dragon holding a blue diamond.
+// 1. Golden Wyrm: a giant armored centipede-dragon with golden claws.
 const tarnishedGold = new T.MeshStandardMaterial({ color: 0x4a3812, metalness: .9, roughness: .5, bumpMap: rockTexture, bumpScale: 1.4 });
 const boneSpike = new T.MeshStandardMaterial({ color: 0x3a3226, roughness: .6, bumpMap: rockTexture, bumpScale: .8 });
 function spike(parent, material, x, y, z, length, width, tiltBack = .7, tiltSide = 0) {
@@ -2261,8 +2267,6 @@ function buildWyrm(x, z, spec) {
       claw.rotation.x = Math.PI + .7;
     }
   }
-  const diamond = mesh(arms[0], crystalCore, blueGem, .1, -.95, -.55, .22, .28, .22);
-  const glow = bossLight(arms[0], 0x6fa8ff, 5, 0, -.95, -.6, 4);
   const menace = bossLight(torso, 0xff2030, 3, 0, .8, -.8, 5);
   const result = enemyResult(monster, torso, arms, eyes, spec, { baseY: 1.15, eyeMats: [redEye, redWarn], head });
   result.animate = (t, walking) => {
@@ -2270,15 +2274,13 @@ function buildWyrm(x, z, spec) {
       seg.position.x = Math.sin(t * (walking ? 6 : 1.5) - i * .8) * .08;
       seg.rotation.y = Math.sin(t * (walking ? 6 : 1.5) - i * .8) * .12;
     });
-    diamond.rotation.y = t * 1.5;
-    glow.intensity = 4 + Math.sin(t * 3) * 1.2;
     head.rotation.y = Math.sin(t * .9) * .18;
     head.rotation.z = Math.sin(t * .6) * .08;
     for (const [jaw, side] of mandibles) jaw.rotation.y = side * (Math.max(0, Math.sin(t * 2.3)) * .45 + (result.strike > 0 ? .6 : 0));
     for (const [feeler, side] of antennae) { feeler.rotation.z = side * Math.sin(t * 4 + side) * .25; feeler.rotation.x = Math.sin(t * 3.1 + side) * .2; }
     for (const [leg, side, i] of legs) leg.rotation.x = Math.sin(t * (walking ? 12 : 2) + i * 1.1 + (side > 0 ? Math.PI : 0)) * (walking ? .35 : .06);
   };
-  result.onDeath = () => { glow.intensity = menace.intensity = 0; };
+  result.onDeath = () => { menace.intensity = 0; };
   return result;
 }
 function miniCrawler(parent) {
@@ -2793,6 +2795,8 @@ const sfx = {
   ace: () => [392, 523, 659, 784, 1046, 1318].forEach((f, i) => tone("effects", { freq: f, peak: .25, length: .5, wave: "sawtooth", delay: i * .08 })),
   minionDie: () => { tone("monsters", { freq: 700, to: 90, wave: "sawtooth", peak: .3, length: .45 }); burst("monsters", { freq: 800, peak: .3, length: .3, sweepTo: 150 }); },
   swipe: () => { burst("monsters", { freq: 400, type: "bandpass", q: 1.5, peak: .6, length: .35, sweepTo: 2000 }); roarSound(.45); },
+  // metal "clank" when armor stops a blow
+  armorHit: () => { burst("effects", { freq: 3200, q: 6, type: "bandpass", peak: .5, length: .18 }); tone("effects", { freq: 1450, to: 1300, wave: "triangle", peak: .18, length: .35 }); tone("effects", { freq: 2380, wave: "sine", peak: .08, length: .3 }); },
   hurt: () => { tone("monsters", { freq: 110, to: 45, peak: .9, length: .3 }); burst("monsters", { freq: 500, peak: .6, length: .25, sweepTo: 100 }); tone("effects", { freq: 220, to: 150, wave: "sawtooth", peak: .15, length: .25, delay: .05 }); },
   bossDie: () => { roarSound(1.4); tone("monsters", { freq: 80, to: 25, wave: "sawtooth", peak: .6, length: 2.2 }); },
   diamond: () => [1046, 1318, 1568, 2093].forEach((f, i) => tone("effects", { freq: f, peak: .18, length: .5, wave: "sine", delay: i * .06 })),
@@ -3594,7 +3598,7 @@ function shopCard(key, item, wearing, onWear, onTakeOff) {
   const title = document.createElement("strong");
   title.textContent = item.name;
   const info = document.createElement("small");
-  info.textContent = item.about + (item.bonus ? " · +" + item.bonus + " health" : "");
+  info.textContent = item.about + (item.bonus ? " · +" + item.bonus + " armor" : "");
   text.append(title, info);
   const button = document.createElement("button");
   const owned = !item.price || prefs.owned.includes(key);
@@ -3626,7 +3630,7 @@ function shopCard(key, item, wearing, onWear, onTakeOff) {
 }
 function updateShop() {
   $("coinCount").textContent = $("coinTop").textContent = prefs.coins;
-  $("shopCoins").textContent = "You have " + prefs.coins + " coins and " + maxHealth() + " health. Beat monsters to earn coins. Reach new levels to unlock more gear.";
+  $("shopCoins").textContent = "You have " + prefs.coins + " coins, " + maxHealth() + " hearts and " + maxArmor() + " armor. Beat monsters to earn coins. Reach new levels to unlock more gear.";
   const section = (label, cards) => {
     const block = document.createElement("div");
     const title = document.createElement("h3");
@@ -4074,7 +4078,8 @@ function updateHud() {
   $("playerLabel").textContent = characters[prefs.character].name;
   $("levelLabel").textContent = levels[current].name;
   $("diamonds").textContent = "Diamonds " + collected + "/" + crystals.length;
-  $("health").textContent = "Health " + health + "/" + maxHealth() + "   Coins " + prefs.coins;
+  $("health").textContent = "Coins " + prefs.coins;
+  drawVitals();
   $("monsterHealth").textContent = enemy.dormant ? "Crystal Knight asleep" : enemy.hp ? levels[current].foe + " " + enemy.hp + "/" + levels[current].hp : "Monster defeated";
   $("playerWeapon").textContent = weapons[prefs.weapon].name;
 }
@@ -4094,6 +4099,7 @@ function play(index) {
   world.visible = true;
   collected = 0;
   health = maxHealth();
+  armor = maxArmor();
   resetAmmo();
   updateWeaponBar();
   foundTreasure = false;
@@ -4293,13 +4299,53 @@ const waveMat = new T.MeshBasicMaterial({ color: 0xff7a2a, transparent: true, op
 const waveRing = new T.Mesh(new T.RingGeometry(.86, 1, 64), waveMat);
 waveRing.rotation.x = -Math.PI / 2;
 waveRing.visible = false;
+function drawVitals() {
+  const hearts = $("hearts");
+  if (hearts.children.length !== maxHealth()) hearts.innerHTML = '<span class="heart"><i></i></span>'.repeat(maxHealth());
+  [...hearts.children].forEach((heart, i) => heart.firstChild.style.width = Math.max(0, Math.min(1, health - i)) * 100 + "%");
+  const most = maxArmor();
+  $("armorBar").hidden = !most;
+  $("armorFill").style.width = (most ? armor / most * 100 : 0) + "%";
+  $("armorText").textContent = armor ? "Armor " + armor + "/" + most : "Armor broken!";
+  $("armorBar").classList.toggle("broken", !armor);
+}
+const bossBarPoint = new T.Vector3();
+function updateBossBar() {
+  const bar = $("bossBar");
+  const near = enemy && phase === "playing" && enemy.hp > 0 && !enemy.dormant && enemy.root.visible !== false &&
+    Math.hypot(enemy.root.position.x - position.x, enemy.root.position.z - position.z) < 26;
+  if (near) {
+    const top = enemy.head || enemy.eyes?.[0] || enemy.root;
+    top.getWorldPosition(bossBarPoint);
+    bossBarPoint.y += .9 * Math.max(1, enemy.root.scale.y);
+    bossBarPoint.project(camera);
+  }
+  const show = near && bossBarPoint.z < 1 && Math.abs(bossBarPoint.x) < 1.1 && Math.abs(bossBarPoint.y) < 1.1;
+  bar.hidden = !show;
+  if (!show) return;
+  bar.style.left = (bossBarPoint.x * .5 + .5) * innerWidth + "px";
+  bar.style.top = Math.max(innerHeight < 540 ? 95 : 160, (-bossBarPoint.y * .5 + .5) * innerHeight) + "px"; // stay below the weapon bar
+  const left = enemy.hp / levels[current].hp;
+  $("bossName").textContent = levels[current].foe;
+  $("bossFill").style.width = left * 100 + "%";
+  $("bossFill").style.background = left > .5 ? "linear-gradient(#e0473a,#9e1f17)" : left > .25 ? "linear-gradient(#f39a2b,#b55d0d)" : "linear-gradient(#ffdd44,#c9a300)";
+  $("bossNumbers").textContent = enemy.hp + " / " + levels[current].hp;
+}
 function damagePlayer() {
-  health--;
+  // Armor takes the hit first. The more armor you wear, the less of a heart you lose.
+  // With no armor left, every hit costs a whole heart.
+  if (armor > 0) {
+    armor--;
+    health -= Math.max(.25, Math.round(4 / (1 + maxArmor() * .4)) / 4);
+    sfx.armorHit?.();
+  } else health--;
+  health = Math.max(0, Math.round(health * 4) / 4);
+  $("vitals").classList.remove("ouch"); void $("vitals").offsetWidth; $("vitals").classList.add("ouch");
   sfx.hurt();
   shake = Math.max(shake, .4);
   $("hit").style.opacity = 1;
   setTimeout(() => { $("hit").style.opacity = 0; }, 140);
-  tell("You were hit. Back away before the next strike.");
+  tell(armor > 0 ? "Your armor took most of that hit! Back away." : maxArmor() ? "Your armor is broken! Each hit now costs a whole heart." : "You were hit. Back away before the next strike.");
   updateHud();
   if (health <= 0) end(false);
 }
@@ -5152,6 +5198,7 @@ function frame(timestamp) {
     if (collected === crystals.length && !enemy.hp) gate.position.y = Math.min(2.65, gate.position.y + dt * 3.8);
   }
   if (phase !== "lobby" && !renderer.xr.isPresenting) drawMiniMap();
+  updateBossBar();
   if (story) storyTick(dt);
   updateFear(dt);
   autoQuality(timestamp);
