@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const cell = 3.1;
 const levels = [
-  { name: "The Mountain Trail", foe: "Golden Wyrm", hp: 8, speed: 1.4, tint: 0x88efdc, theme: "trail", beast: "wyrm",
+  { name: "The Mountain Trail", foe: "Golden Wyrm", hp: 60, speed: 1.4, tint: 0x88efdc, theme: "trail", beast: "wyrm",
     map: [
       "#############",
       "#P..#.....#T#",
@@ -19,7 +19,7 @@ const levels = [
       "#D......#E..#",
       "#############",
     ] },
-  { name: "The Crystal Cave", foe: "Crystal Widow", hp: 10, speed: 1.7, tint: 0x9bc3ff, theme: "cave", mood: "crystal", beast: "widow",
+  { name: "The Crystal Cave", foe: "Crystal Widow", hp: 80, speed: 1.7, tint: 0x9bc3ff, theme: "cave", mood: "crystal", beast: "widow",
     map: [
       "###############",
       "#P......#..D..#",
@@ -35,7 +35,7 @@ const levels = [
       "#.......#E....#",
       "###############",
     ] },
-  { name: "The Sunken Lake", foe: "Abyss Kraken", hp: 12, speed: 1.3, tint: 0x7fe0ff, theme: "cave", mood: "lake", beast: "kraken",
+  { name: "The Sunken Lake", foe: "Abyss Kraken", hp: 100, speed: 1.3, tint: 0x7fe0ff, theme: "cave", mood: "lake", beast: "kraken",
     map: [
       "#################",
       "#P#.........#...#",
@@ -51,7 +51,7 @@ const levels = [
       "#...#..........E#",
       "#################",
     ] },
-  { name: "The Lava Cavern", foe: "Inferno Drake", hp: 14, speed: 1.6, tint: 0xffb070, theme: "cave", mood: "lava", beast: "drake",
+  { name: "The Lava Cavern", foe: "Inferno Drake", hp: 130, speed: 1.6, tint: 0xffb070, theme: "cave", mood: "lava", beast: "drake",
     map: [
       "#################",
       "#P#.............#",
@@ -67,7 +67,7 @@ const levels = [
       "#..............E#",
       "#################",
     ] },
-  { name: "The Moonlit Maze", foe: "Mirror Phantom", hp: 15, speed: 1.9, tint: 0xc6a0ff, theme: "maze", beast: "phantom",
+  { name: "The Moonlit Maze", foe: "Mirror Phantom", hp: 160, speed: 1.9, tint: 0xc6a0ff, theme: "maze", beast: "phantom",
     map: [
       "###########################",
       "#P....#D..................#",
@@ -89,7 +89,7 @@ const levels = [
       "#.#........D.............E#",
       "###########################",
     ] },
-  { name: "The Summit Fortress", foe: "The Crystal Knight", hp: 20, speed: 1.85, tint: 0x6fb8ff, theme: "summit", beast: "knight",
+  { name: "The Summit Fortress", foe: "The Crystal Knight", hp: 220, speed: 1.85, tint: 0x6fb8ff, theme: "summit", beast: "knight",
     map: [
       "#################",
       "#P..#...#.....#E#",
@@ -3818,7 +3818,7 @@ function tankShopBlock() {
   const name = document.createElement("strong");
   name.textContent = "🪖 Battle tank · one use";
   const info = document.createElement("small");
-  info.textContent = "Call it in with T during a level. Huge cannon (12 damage, blasts everything near where it hits), thick armor that takes 10 hits for you, lasts 60 seconds. Each tank works once. You have " + prefs.tanks + ".";
+  info.textContent = "Call it in with T during a level. Huge cannon (30 damage, blasts everything near where it hits), thick armor that takes 10 hits for you, lasts 60 seconds. Each tank works once. You have " + prefs.tanks + ".";
   text.append(name, info);
   const button = document.createElement("button");
   button.className = "launch";
@@ -5385,11 +5385,11 @@ function fireCannon() {
     if (minionCenter.distanceTo(impact) < 3) killMinion(minion);
   }
   // a close miss still catches the boss in the blast
-  if (!hitBoss && alive && Math.hypot(target.x - impact.x, target.z - impact.z) < 2.5 + .6 * enemy.root.scale.x) { hurtBoss(6); callout("SPLASH", "kill"); return; }
+  if (!hitBoss && alive && Math.hypot(target.x - impact.x, target.z - impact.z) < 2.5 + .6 * enemy.root.scale.x) { hurtBoss(15); callout("SPLASH", "kill"); return; }
   if (!hitBoss) { if (alive) tell("Missed! Aim the cannon at the monster."); return; }
   if (!roared.has(enemy)) { roared.add(enemy); roarSound(1); }
   callout("DIRECT HIT", "headshot");
-  hurtBoss(12);
+  hurtBoss(30);
 }
 
 
