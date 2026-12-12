@@ -3683,8 +3683,10 @@ function showScreen(name) {
 for (const button of document.querySelectorAll("#tabs button")) button.addEventListener("click", () => showScreen(button.dataset.screen));
 $("shopOpen").addEventListener("click", () => showScreen("shop"));
 $("closePage").addEventListener("click", () => showScreen("home"));
+let settingsOpenedAt = 0;
 function openSettings(open) {
   if (open && document.pointerLockElement) { leavingLock = true; document.exitPointerLock(); }
+  if (open && $("settings").hidden) settingsOpenedAt = performance.now();
   $("settings").hidden = !open;
   if (open) for (const input of document.querySelectorAll("#settings input[type=range]")) {
     input.value = prefs.sound[input.dataset.volume];
@@ -3716,8 +3718,11 @@ $("muteAll").addEventListener("change", event => { prefs.sound.muted = event.tar
 for (const button of document.querySelectorAll("[data-graphics]")) button.addEventListener("click", () => { prefs.graphics = button.dataset.graphics; applyGraphics(); save(); });
 addEventListener("keydown", event => {
   if ((event.key === "Escape" || event.key.toLowerCase() === "p") && !$("settings").hidden) {
-    openSettings(false);
     event.stopImmediatePropagation();
+    // With mouse aim on, the same Esc press both frees the mouse (which opens this menu)
+    // and arrives as a key press a moment later: don't let it close the menu again.
+    if (event.repeat || performance.now() - settingsOpenedAt < 500) return;
+    openSettings(false);
   }
 });
 $("resumeGame").addEventListener("click", () => openSettings(false));
@@ -3759,23 +3764,114 @@ function viewSpot(distance) {
   }
   return best || { x: e.x + 4, z: e.z, r: 4, angle: Math.PI / 2 };
 }
-function speak(text) {
+// ---------- Story narrator: a recorded soldier voice over a field radio ----------
+// The recordings (STORY_VOICE) are made on a Mac with work/make-voice.py. Without them,
+// the browser's own voice reads the lines instead (it still gets the radio clicks).
+const narratorBuffers = [];
+let narratorLoading = null, narratorEnd = 0, narratorSources = [], radioIn = null;
+function loadNarrator() {
+  if (narratorLoading) return narratorLoading;
+  const voices = typeof STORY_VOICE === "undefined" ? [] : STORY_VOICE;
+  if (!voices.length || !sound()) return null;
+  narratorLoading = Promise.all(voices.map((clip, index) => {
+    const bytes = Uint8Array.from(atob(clip), c => c.charCodeAt(0));
+    return audio.decodeAudioData(bytes.buffer).then(buffer => { narratorBuffers[index] = buffer; }).catch(() => {});
+  }));
+  return narratorLoading;
+}
+function radio() {
+  if (radioIn) return radioIn;
+  // Walkie-talkie sound: thin (no deep bass, no sparkle), a little crunchy and squashed.
+  radioIn = audio.createGain();
+  const low = audio.createBiquadFilter(); low.type = "highpass"; low.frequency.value = 280;
+  const high = audio.createBiquadFilter(); high.type = "lowpass"; high.frequency.value = 3600;
+  const presence = audio.createBiquadFilter(); presence.type = "peaking"; presence.frequency.value = 1900; presence.gain.value = 5;
+  const crunch = audio.createWaveShaper();
+  const curve = new Float32Array(1024);
+  for (let i = 0; i < curve.length; i++) { const x = i / 511.5 - 1; curve[i] = Math.tanh(x * 2.2) / Math.tanh(2.2); }
+  crunch.curve = curve;
+  const squash = audio.createDynamicsCompressor(); squash.threshold.value = -24; squash.ratio.value = 6;
+  const level = audio.createGain(); level.gain.value = 1.6;
+  radioIn.connect(low).connect(high).connect(presence).connect(crunch).connect(squash).connect(level).connect(bus.effects);
+  return radioIn;
+}
+function radioClick(delay) {
+  burst("effects", { freq: 2400, type: "bandpass", q: 1.5, peak: .22, length: .06, delay });
+  tone("effects", { freq: 1150, to: 900, wave: "square", peak: .035, length: .05, delay });
+}
+function radioHiss(delay, length) {
+  const a = sound();
+  const start = a.currentTime + delay;
+  const source = noise(a);
+  const filter = a.createBiquadFilter(); filter.type = "bandpass"; filter.frequency.value = 2200; filter.Q.value = .6;
+  const gain = a.createGain();
+  gain.gain.setValueAtTime(0, start);
+  gain.gain.linearRampToValueAtTime(.045, start + .05);
+  gain.gain.setValueAtTime(.045, start + length - .08);
+  gain.gain.linearRampToValueAtTime(0, start + length);
+  source.connect(filter).connect(gain).connect(bus.effects);
+  source.start(start, Math.random());
+  source.stop(start + length + .05);
+  narratorSources.push(source);
+}
+function duckMusic(until) {
+  if (!bus.music) return;
+  const g = bus.music.gain, now = audio.currentTime, normal = (prefs.sound.music / 100) ** 2 * 1.2;
+  g.cancelScheduledValues(now);
+  g.setValueAtTime(g.value, now);
+  g.linearRampToValueAtTime(normal * .35, now + .25);
+  g.setValueAtTime(normal * .35, Math.max(now + .3, until));
+  g.linearRampToValueAtTime(normal, Math.max(now + .3, until) + .6);
+}
+function stopNarration() {
+  for (const source of narratorSources) { try { source.stop(); } catch {} }
+  narratorSources = [];
+  narratorEnd = 0;
+  try { window.speechSynthesis?.cancel(); } catch {}
+  if (audio && bus.music) { bus.music.gain.cancelScheduledValues(audio.currentTime); applyVolumes(); }
+}
+function speak(text, index) {
+  if (prefs.sound.muted || !sound()) return;
+  const clip = narratorBuffers[index];
+  if (clip) {
+    // Each line waits for the one before to finish, so lines never cut each other off.
+    const delay = Math.max(.05, narratorEnd - audio.currentTime + .35);
+    const start = audio.currentTime + delay;
+    radioClick(delay);
+    radioHiss(delay, clip.duration + .35);
+    const source = audio.createBufferSource();
+    source.buffer = clip;
+    source.connect(radio());
+    source.start(start + .12);
+    narratorSources.push(source);
+    narratorEnd = start + .12 + clip.duration;
+    radioClick(narratorEnd - audio.currentTime + .1);
+    duckMusic(narratorEnd);
+    return;
+  }
   try {
     const synth = window.speechSynthesis;
-    if (!synth || prefs.sound.muted) return;
+    if (!synth) return;
     synth.cancel();
     const line = new SpeechSynthesisUtterance(text);
-    const voices = synth.getVoices();
-    line.voice = voices.find(v => /Daniel|Alex|Fred|Google UK English Male/i.test(v.name)) || null;
-    line.rate = .9;
-    line.pitch = .7;
+    const voices = synth.getVoices().filter(v => /^en/i.test(v.lang));
+    // Best first: Apple's downloadable Premium/Enhanced voices, then the better built-in ones.
+    line.voice = voices.find(v => /(Nathan|Evan|Tom|Aaron|Reed).*(Premium|Enhanced)/i.test(v.name))
+      || voices.find(v => /Premium|Enhanced/i.test(v.name) && !/Zoe|Ava|Allison|Samantha|Susan|Serena|Kate|Karen|Moira|Tessa|Fiona|Veena/i.test(v.name))
+      || voices.find(v => /Google UK English Male|Daniel/i.test(v.name)) || null;
+    line.rate = .95;
+    line.pitch = .85;
     line.volume = (prefs.sound.master / 100) * (prefs.sound.effects / 100);
+    line.onstart = () => radioClick(0);
+    line.onend = () => radioClick(0);
     synth.speak(line);
   } catch {}
 }
 function startStory(level) {
   sound();
   startMusic();
+  loadNarrator();
+  stopNarration();
   story = { time: 0, began: performance.now(), shot: -1, line: -1, after: level };
   $("story").hidden = false;
   $("storyTitle").classList.remove("show");
@@ -3813,11 +3909,11 @@ function storyTick(dt) {
     void text.offsetWidth;
     text.textContent = storyLines[lineIndex].text;
     text.classList.add("show");
-    speak(storyLines[lineIndex].text);
+    speak(storyLines[lineIndex].text, lineIndex);
   }
   if (t > 31) $("storyTitle").classList.add("show");
   if (t > storyEnd - .6) $("storyFade").style.opacity = 1;
-  if (t > storyEnd) { finishStory(); return; }
+  if (t > storyEnd && !(audio && audio.currentTime < narratorEnd)) { finishStory(); return; }
   if (story.shot < 0) return;
   const shot = storyShots[story.shot];
   const local = t - story.shotStart;
@@ -3861,7 +3957,7 @@ function storyTick(dt) {
 function finishStory() {
   const level = story?.after;
   story = null;
-  try { window.speechSynthesis?.cancel(); } catch {}
+  stopNarration();
   prefs.seenStory = true;
   save();
   $("story").hidden = true;

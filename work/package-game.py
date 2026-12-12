@@ -60,6 +60,9 @@ with tarfile.open("work/three.tgz") as archive:
     vendor += module(post("OutputPass"), "OutputPassModule", {"three": "THREE", "./Pass.js": "PassModule", "../shaders/OutputShader.js": "OutputShaderModule"})
 soldier = b64encode(Path("work/soldier-download/Soldier.glb").read_bytes()).decode("ascii")
 vendor += '\nconst SOLDIER_GLB = "' + soldier + '";\n'
+# Story narrator recordings (made by work/make-voice.py). Missing files = browser voice.
+clips = sorted(Path("work/voice").glob("line-*.m4a")) if Path("work/voice").is_dir() else []
+vendor += "\nconst STORY_VOICE = [" + ",".join('"' + b64encode(c.read_bytes()).decode("ascii") + '"' for c in clips) + "];\n"
 
 assert "</script" not in vendor.lower()
 Path("work/vr-vendor.js").write_text(vendor)

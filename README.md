@@ -47,6 +47,20 @@ python3 work/package-game.py
 cp outputs/mountain-of-death.html index.html
 ```
 
+## Story narrator voice
+
+The story is read by a recorded soldier voice over a radio. To record it with
+a natural Apple voice, run this in Terminal from this folder (Mac only):
+
+```
+python3 work/make-voice.py
+```
+
+If no Premium voice is installed, it opens System Settings and waits while you
+download "Nathan (Premium)" or "Evan (Enhanced)". Then it records the lines,
+rebuilds the game and checks it in. Without recordings, the browser's own
+voice reads the story.
+
 ## Credits
 
 - 3D graphics: [three.js](https://threejs.org) (MIT License)
