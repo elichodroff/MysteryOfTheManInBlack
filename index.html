@@ -12220,6 +12220,7 @@ function buildEnemy(x, z, spec) {
 }
 
 var caveRoof = [];
+var smashLook = null;
 function buildCave(spec) {
   caveRoof = [];
   world.traverse(item => { if (item.isInstancedMesh) item.dispose(); });
@@ -12361,6 +12362,11 @@ function buildCave(spec) {
     world.add(instance);
     return instance;
   }
+  smashLook = {
+    floor: brick ? wetCobble : (theme === "cliffs" || theme === "trail") ? snowRock : wetFloor,
+    wall: brick ? brickWall : (theme === "cliffs" || theme === "trail") ? snowRock : caveWall,
+    roof: outdoor ? null : darkRock
+  };
   if (brick) {
     batch(box, brickWall, blocks);
     batch(box, capStone, tops);
@@ -12754,7 +12760,7 @@ function tankShopBlock() {
   const name = document.createElement("strong");
   name.textContent = "🪖 Battle tank · one use";
   const info = document.createElement("small");
-  info.textContent = "Call it in with T during a level. Huge cannon (30 damage, blasts everything near where it hits), thick armor that takes 10 hits for you, lasts 60 seconds. Each tank works once. You have " + prefs.tanks + ".";
+  info.textContent = "Call it in with T during a level. Smashes right through walls. Huge cannon (30 damage, blasts everything near where it hits), thick armor that takes 10 hits for you, lasts 60 seconds. Each tank works once. You have " + prefs.tanks + ".";
   text.append(name, info);
   const button = document.createElement("button");
   button.className = "launch";
@@ -14168,7 +14174,7 @@ function toggleTank() {
   tank.hull.rotation.y = yaw;
   callout("TANK DEPLOYED", "streak");
   gunshot({ crack: .2, blast: .5, blastHz: 600, blastLen: .6, punch: .9, punchHz: 60, punchLen: .5, room: .6 });
-  tell("Tank ready! Click or F to fire the cannon. It takes the hits for you. Press T to climb out.");
+  tell("Tank ready! Drive right through the walls! Click or F to fire the cannon. Press T to climb out.");
   updateHud();
 }
 function leaveTank(message) {
@@ -14394,6 +14400,62 @@ function bulletHole(origin, direction, distance, spread, spec) {
   puff.userData.drift = holeNormal.clone().multiplyScalar(.5);
   burst("effects", { freq: 3800, type: "bandpass", q: 3, peak: .12, length: .03, delay: Math.min(.15, distance / 340) });
 }
+
+// ---------- The tank smashes through walls ----------
+// (the outside edge of the maze stays, so you can't drive off the map)
+const smashMatrix = new T.Matrix4();
+const smashPoint = new T.Vector3();
+function crushWalls(x, z, radius) {
+  for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+    const col = Math.round((x + sx * radius) / cell), row = Math.round((z + sz * radius) / cell);
+    if (row <= 0 || col <= 0 || row >= map.length - 1 || col >= map[0].length - 1) continue;
+    if (map[row][col] === "#") smashWall(col, row);
+  }
+}
+function smashWall(col, row) {
+  map[row][col] = ".";
+  lastMapView = "";
+  const [cx, cz] = at(col, row);
+  const half = cell / 2 + .05;
+  const inside = (px, pz) => Math.abs(px - cx) < half && Math.abs(pz - cz) < half;
+  // hide this square's rocks or bricks
+  for (const part of world.children) {
+    if (part.isInstancedMesh) {
+      let changed = false;
+      for (let i = 0; i < part.count; i++) {
+        part.getMatrixAt(i, smashMatrix);
+        smashPoint.setFromMatrixPosition(smashMatrix);
+        if (smashPoint.y > .02 && inside(smashPoint.x, smashPoint.z) && smashMatrix.elements[0] !== 0) {
+          part.setMatrixAt(i, smashMatrix.makeScale(0, 0, 0));
+          changed = true;
+        }
+      }
+      if (changed) { part.instanceMatrix.needsUpdate = true; part.computeBoundingSphere?.(); }
+    }
+  }
+  // torches, banners and bullet holes that were on this wall fall away
+  for (const part of [...world.children]) {
+    if (part.isInstancedMesh || part === tank?.root || part === player?.root || part === enemy?.root) continue;
+    const p = part.position;
+    const onWall = part.geometry === holeGeo ? inside(p.x, p.z) : p.y > 1.2 && p.y < 3.7 && Math.abs(p.x - cx) < half + .45 && Math.abs(p.z - cz) < half + .45 && !part.isLight;
+    if (onWall) part.removeFromParent();
+  }
+  // new floor, a roof piece in caves, and broken rubble you can drive over
+  mesh(world, box, smashLook.floor, cx, -.115, cz, cell + .03, .22, cell + .03).receiveShadow = true;
+  if (smashLook.roof && !skyOpen) mesh(world, ceilingGeo, smashLook.roof, cx, 4, cz, 1.95, .6, 1.95);
+  for (let i = 0; i < 9; i++) {
+    const size = .15 + Math.random() * .35;
+    const chunk = mesh(world, ceilingGeo, smashLook.wall, cx + (Math.random() - .5) * 2.6, size * .3, cz + (Math.random() - .5) * 2.6, size, size * .55, size);
+    chunk.rotation.y = Math.random() * 6;
+    chunk.castShadow = chunk.receiveShadow = true;
+  }
+  dustCloud(new T.Vector3(cx, .4, cz), 2.4);
+  dustCloud(new T.Vector3(cx, 1.8, cz), 1.8);
+  shake = Math.max(shake, .8);
+  gunshot({ crack: .5, crackHz: 900, blast: 1.1, blastHz: 900, blastLen: .5, punch: 1.1, punchHz: 70, punchLen: .4, room: .7, drive: 4 });
+  burst("effects", { freq: 600, type: "bandpass", q: .8, peak: .5, length: .9, sweepTo: 150, delay: .05 });
+  if (!tank.smashed) { tank.smashed = true; callout("CRUSH!", "streak"); }
+}
 // ---------- The giant monster ----------
 // It hides until you find every gem. Then it grows bigger than the whole maze,
 // smashes through the cave roof, and stomps after you over the walls.
@@ -14599,6 +14661,7 @@ function move(dt, forward, strafe, heading) {
   const x = position.x + dx;
   const z = position.z + dz;
   const nearEnemy = (px, pz) => enemy.hp > 0 && !enemy.dormant && !enemy.giant && Math.hypot(px - enemy.root.position.x, pz - enemy.root.position.z) < (tank ? 1.5 : .72);
+  if (tank) { if (!canStand(x, position.z, body)) crushWalls(x, position.z, body); if (!canStand(position.x, z, body)) crushWalls(position.x, z, body); }
   if (canStand(x, position.z, body) && !nearEnemy(x, position.z)) position.x = x;
   if (canStand(position.x, z, body) && !nearEnemy(position.x, z)) position.z = z;
   if (!openedSecret && (tileAt(position.x + dx * 7, position.z) === "S" || tileAt(position.x, position.z + dz * 7) === "S")) {
