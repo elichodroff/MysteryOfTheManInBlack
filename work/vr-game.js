@@ -122,13 +122,10 @@ const characters = {
 };
 // Make your own soldier: every choice here can be mixed and matched.
 const designOptions = {
-  hat: { label: "Hat", choices: { none: ["None"], beret: ["Red beret"], cap: ["Cap"], jungle: ["Jungle hat"], beanie: ["Beanie"], hood: ["Fur hood"] } },
-  face: { label: "Face", choices: { none: ["None"], scarf: ["Face scarf"], mask: ["Ski mask"], gasmask: ["Gas mask"] } },
-  eyes: { label: "Eyes", choices: { none: ["None"], night: ["Night goggles"], ski: ["Ski goggles"], shades: ["Sunglasses"] } },
   back: { label: "Back", choices: { none: ["None"], pack: ["Big backpack"], radio: ["Radio pack"], cape: ["Cape"] } },
   chest: { label: "Chest", choices: { none: ["None"], rig: ["Chest rig"], bullets: ["Bullet belt"], knife: ["Chest knife"] } }
 };
-const customDefault = { name: "", build: "normal", height: "normal", hat: "cap", face: "none", eyes: "shades", back: "pack", chest: "rig" };
+const customDefault = { name: "", build: "normal", height: "normal", hat: "none", face: "none", eyes: "none", back: "pack", chest: "rig" };
 const buildBones = {
   slim: { LeftArm: [.85, 1, .85], RightArm: [.85, 1, .85], LeftForeArm: [.88, 1, .88], RightForeArm: [.88, 1, .88], LeftUpLeg: [.88, 1, .88], RightUpLeg: [.88, 1, .88], Spine1: [.9, 1, .9] },
   normal: {},
@@ -139,7 +136,7 @@ function applyCustom() {
   const c = prefs.custom, hero = characters.custom;
   hero.name = c.name.trim() || "You";
   hero.tint = 0xe6e1d6; // neutral: the Outfit choice sets the uniform color
-  const said = ["hat", "face", "eyes", "back", "chest"].map(k => c[k] !== "none" ? designOptions[k].choices[c[k]][0].toLowerCase() : "").filter(Boolean);
+  const said = ["back", "chest"].map(k => c[k] !== "none" ? designOptions[k].choices[c[k]][0].toLowerCase() : "").filter(Boolean);
   hero.about = "Your own soldier: " + said.join(", ");
 }
 const outfits = {
@@ -187,14 +184,14 @@ const weaponGroups = {
   Snipers: ["vss", "sniper", "awm", "barrett", "crossbow"],
   Heavy: ["rpk", "m249", "minigun"]
 };
-// You carry four weapons and swap with keys 1-4.
-const loadoutSlots = {
-  melee: { label: "Knife", key: "1", groups: ["Knives & swords"] },
-  pistol: { label: "Handgun", key: "2", groups: ["Pistols"] },
-  rifle: { label: "Main gun", key: "3", groups: ["Assault rifles", "Submachine guns", "Shotguns", "Heavy"] },
-  sniper: { label: "Sniper", key: "4", groups: ["Snipers"] }
-};
-const slotOf = key => Object.keys(loadoutSlots).find(slot => loadoutSlots[slot].groups.some(group => weaponGroups[group].includes(key))) || "rifle";
+// You carry exactly four weapons of your choice and swap with keys 1-4.
+const loadoutSlots = { s1: { label: "Weapon 1", key: "1" }, s2: { label: "Weapon 2", key: "2" }, s3: { label: "Weapon 3", key: "3" }, s4: { label: "Weapon 4", key: "4" } };
+const slotNames = Object.keys(loadoutSlots);
+const pickedCount = () => slotNames.filter(slot => prefs.loadout[slot]).length;
+function readyWeapon() {
+  if (!prefs.loadout[prefs.slot]) prefs.slot = slotNames.find(slot => prefs.loadout[slot]) || "s1";
+  prefs.weapon = prefs.loadout[prefs.slot] || "knife";
+}
 const armors = {
   none: { name: "Combat uniform", price: 0, bonus: 0, about: "Just your camo uniform, no armor" },
   leather: { name: "Soft body armor (Level II)", need: 2, price: 20, bonus: 1, about: "Olive green Kevlar armor that stops pistol bullets" },
@@ -216,14 +213,18 @@ const gearItems = {
   tacticalGloves: { slot: "socks", name: "Tactical gloves", need: 1, price: 10, bonus: 1, about: "Hard knuckle guards for a strong grip", color: 0x23251f },
   kneePads: { slot: "socks", name: "Knee & elbow pads", need: 3, price: 25, bonus: 1, about: "Hard pads so you can dive and roll", color: 0x2e3328 }
 };
-const prefs = { graphics: "auto", custom: { ...customDefault }, character: "amin", outfit: "trail", weapon: "netherite", unlocked: 0, coins: 0, owned: ["none"], armor: "none", gear: {}, loadout: { melee: "knife", pistol: "glock", rifle: "ak", sniper: "sniper" }, slot: "rifle", sound: { master: 80, music: 45, guns: 80, monsters: 85, effects: 70, muted: false } };
+const prefs = { graphics: "auto", custom: { ...customDefault }, character: "amin", outfit: "trail", weapon: "netherite", unlocked: 0, coins: 0, owned: ["none"], armor: "none", gear: {}, loadout: { s1: "knife", s2: "glock", s3: "ak", s4: "sniper" }, slot: "s3", mouseAim: true, sound: { master: 80, music: 45, guns: 80, monsters: 85, effects: 70, muted: false } };
 try {
   const previous = JSON.parse(localStorage.getItem("mountain-vr-v1")) || {};
   if (Object.hasOwn(characters, previous.character)) prefs.character = previous.character;
   if (Object.hasOwn(outfits, previous.outfit)) prefs.outfit = previous.outfit;
   if (previous.loadout && typeof previous.loadout === "object") {
-    for (const slot of Object.keys(loadoutSlots)) if (Object.hasOwn(weapons, previous.loadout[slot]) && slotOf(previous.loadout[slot]) === slot) prefs.loadout[slot] = previous.loadout[slot];
-  } else if (Object.hasOwn(weapons, previous.weapon)) prefs.loadout[slotOf(previous.weapon)] = previous.weapon;
+    const newStyle = slotNames.some(slot => slot in previous.loadout);
+    const old = (newStyle ? slotNames : ["melee", "pistol", "rifle", "sniper"]).map(slot => previous.loadout[slot]);
+    const picks = [...new Set(old.filter(key => Object.hasOwn(weapons, key)))];
+    slotNames.forEach((slot, i) => { prefs.loadout[slot] = picks[i] ?? null; });
+  }
+  if (typeof previous.mouseAim === "boolean") prefs.mouseAim = previous.mouseAim;
   if (loadoutSlots[previous.slot]) prefs.slot = previous.slot;
   if (previous.sound && typeof previous.sound === "object") {
     for (const key of ["master", "music", "guns", "monsters", "effects"]) if (Number.isFinite(previous.sound[key])) prefs.sound[key] = clamp(previous.sound[key], 0, 100);
@@ -243,7 +244,7 @@ try {
   }
   if (prefs.owned.includes(previous.armor)) prefs.armor = previous.armor;
 } catch {}
-prefs.weapon = prefs.loadout[prefs.slot];
+readyWeapon();
 applyCustom();
 function save() {
   try { localStorage.setItem("mountain-vr-v1", JSON.stringify(prefs)); } catch {}
@@ -1420,6 +1421,7 @@ let enemy;
 let crystals = [];
 let embers = [];
 let phase = "lobby";
+let helpClock = 0; // seconds played in this level; the help text hides after 20
 let current = 0;
 let selected = 0;
 let collected = 0;
@@ -3629,7 +3631,7 @@ function shopCard(key, item, wearing, onWear, onTakeOff) {
   return row;
 }
 function updateShop() {
-  $("coinCount").textContent = $("coinTop").textContent = prefs.coins;
+  $("coinTop").textContent = prefs.coins;
   $("shopCoins").textContent = "You have " + prefs.coins + " coins, " + maxHealth() + " hearts and " + maxArmor() + " armor. Beat monsters to earn coins. Reach new levels to unlock more gear.";
   const section = (label, cards) => {
     const block = document.createElement("div");
@@ -3652,7 +3654,24 @@ function updateShop() {
   $("shopList").replaceChildren(...blocks);
 }
 function updateArmory() {
-  $("armoryList").replaceChildren(...Object.entries(weaponGroups).map(([label, keys]) => {
+  const count = pickedCount();
+  $("armoryCoins").textContent = armoryWarning || (count === slotNames.length
+    ? "Ready! Keys 1-4 switch between these in the game. Tap one to swap it out."
+    : "Pick 4 weapons. You have " + count + " of 4. Tap a weapon to add it, tap it again to take it out.");
+  $("armoryCoins").classList.toggle("warn", Boolean(armoryWarning));
+  const mine = document.createElement("div");
+  mine.className = "my-loadout";
+  for (const slot of slotNames) {
+    const key = prefs.loadout[slot];
+    const chip = document.createElement(key ? "button" : "span");
+    chip.className = "loadout-chip" + (key ? "" : " empty");
+    const number = document.createElement("b");
+    number.textContent = loadoutSlots[slot].key;
+    chip.append(number, key ? weapons[key].name : "Empty");
+    if (key) chip.addEventListener("click", () => { chooseWeapon(key); updateArmory(); });
+    mine.append(chip);
+  }
+  $("armoryList").replaceChildren(mine, ...Object.entries(weaponGroups).map(([label, keys]) => {
     const block = document.createElement("div");
     const title = document.createElement("h3");
     title.textContent = label;
@@ -3668,7 +3687,7 @@ function updateArmory() {
       const info = document.createElement("small");
       info.textContent = spec.use + " · " + spec.damage + " damage" + (magazines[key] ? " · " + magazines[key] + " bullets" : "");
       button.append(name, info);
-      button.addEventListener("click", () => { chooseWeapon(key); updateArmory(); });
+      button.addEventListener("click", () => { chooseWeapon(key); updateArmory(); if (armoryWarning) $("armoryCoins").scrollIntoView({ block: "nearest" }); });
       grid.append(button);
     }
     block.append(title, grid);
@@ -3685,7 +3704,6 @@ function showScreen(name) {
   if (name === "armory") updateArmory();
 }
 for (const button of document.querySelectorAll("#tabs button")) button.addEventListener("click", () => showScreen(button.dataset.screen));
-$("shopOpen").addEventListener("click", () => showScreen("shop"));
 $("closePage").addEventListener("click", () => showScreen("home"));
 let settingsOpenedAt = 0;
 function openSettings(open) {
@@ -3698,6 +3716,7 @@ function openSettings(open) {
   }
   $("muteAll").checked = prefs.sound.muted;
   const playing = phase === "playing";
+  if (!open && playing && prefs.mouseAim && matchMedia("(pointer: fine)").matches && !mouseLocked()) lockMouse();
   $("settingsTitle").textContent = playing ? "Paused" : "Settings";
   $("pauseButtons").hidden = !playing;
   $("nowPlaying").textContent = "Now playing: " + songs[currentSong()].title;
@@ -3735,6 +3754,7 @@ addEventListener("keydown", event => {
   if (event.key === "Escape" && phase === "lobby" && document.body.dataset.screen !== "home") showScreen("home");
 });
 $("bigPlay").addEventListener("click", () => {
+  if (needWeapons()) return;
   const level = Math.min(selected ?? prefs.unlocked, prefs.unlocked);
   if (!prefs.seenStory) startStory(level); else play(level);
 });
@@ -3999,12 +4019,28 @@ for (const [label, keys] of Object.entries(weaponGroups)) {
   for (const key of keys) section.append(new Option(weapons[key].name, key));
   $("weapons").append(section);
 }
+// Tap a weapon to add it to your four, tap it again to take it out.
+let armoryWarning = "";
 function chooseWeapon(key) {
-  const slot = slotOf(key);
-  prefs.loadout[slot] = key;
-  prefs.slot = slot;
-  prefs.weapon = key;
+  armoryWarning = "";
+  const have = slotNames.find(slot => prefs.loadout[slot] === key);
+  if (have) prefs.loadout[have] = null;
+  else {
+    const free = slotNames.find(slot => !prefs.loadout[slot]);
+    if (!free) { armoryWarning = "You already have 4 weapons. Tap one of yours to take it out first."; return; }
+    prefs.loadout[free] = key;
+    prefs.slot = free;
+  }
+  readyWeapon();
   updateGear();
+}
+// You can't start a level until you have picked all four weapons.
+function needWeapons() {
+  if (pickedCount() === slotNames.length) return false;
+  if (phase !== "lobby") lobby();
+  armoryWarning = "Pick 4 weapons before you start the level.";
+  showScreen("armory");
+  return true;
 }
 $("weapons").addEventListener("change", event => chooseWeapon(event.target.value));
 // Build the "Make your own" designer: a name box and rows of choices.
@@ -4040,13 +4076,6 @@ for (const [key, option] of Object.entries(designOptions)) {
   row.append(label, chips);
   $("designParts").append(row);
 }
-$("randomHero").addEventListener("click", () => {
-  for (const [key, option] of Object.entries(designOptions)) {
-    const values = Object.keys(option.choices);
-    prefs.custom[key] = values[Math.floor(Math.random() * values.length)];
-  }
-  updateGear();
-});
 for (const button of document.querySelectorAll("[data-character], [data-outfit]")) {
   button.addEventListener("click", () => {
     const key = button.dataset.character ? "character" : "outfit";
@@ -4077,8 +4106,10 @@ function tell(message) { $("status").textContent = message; }
 function updateHud() {
   $("playerLabel").textContent = characters[prefs.character].name;
   $("levelLabel").textContent = levels[current].name;
-  $("diamonds").textContent = "Diamonds " + collected + "/" + crystals.length;
-  $("health").textContent = "Coins " + prefs.coins;
+  $("diamonds").textContent = collected + " / " + crystals.length;
+  $("diamonds").title = "Diamonds found";
+  $("health").textContent = prefs.coins;
+  $("health").title = "Coins";
   drawVitals();
   $("monsterHealth").textContent = enemy.dormant ? "Crystal Knight asleep" : enemy.hp ? levels[current].foe + " " + enemy.hp + "/" + levels[current].hp : "Monster defeated";
   $("playerWeapon").textContent = weapons[prefs.weapon].name;
@@ -4087,6 +4118,11 @@ function updateCameraButton() {
   $("cameraMode").textContent = zoom < .3 ? "Third person" : "First person";
 }
 function play(index) {
+  if (needWeapons()) return;
+  // mouse aim is on by default (needs a click, so it works right after Play is pressed)
+  if (prefs.mouseAim && matchMedia("(pointer: fine)").matches && !renderer.xr.isPresenting) lockMouse();
+  helpClock = 0;
+  document.body.classList.remove("help-done");
   qualityHoldUntil = performance.now() + 4000; // loading a level is slow for a moment: don't count it
   current = index;
   selected = index;
@@ -4135,7 +4171,7 @@ function play(index) {
   for (let f = 0; f < 4; f++) mesh(hands, capsuleGeo(.012, .045), leather, -.03 + f * .02, -.045, -.05).rotation.x = .6;
   mesh(hands, capsuleGeo(.013, .04), leather, .045, 0, -.03).rotation.z = 1;
   ammoBank = {};
-  prefs.weapon = prefs.loadout[prefs.slot];
+  readyWeapon();
   makeHeldWeapon();
   // A spare magazine used for the reload animation.
   reloadMag = group(hands);
@@ -4313,7 +4349,8 @@ const bossBarPoint = new T.Vector3();
 function updateBossBar() {
   const bar = $("bossBar");
   const near = enemy && phase === "playing" && enemy.hp > 0 && !enemy.dormant && enemy.root.visible !== false &&
-    Math.hypot(enemy.root.position.x - position.x, enemy.root.position.z - position.z) < 26;
+    Math.hypot(enemy.root.position.x - position.x, enemy.root.position.z - position.z) < 26 &&
+    clearLine(position.x, position.z, enemy.root.position.x, enemy.root.position.z); // not through walls
   if (near) {
     const top = enemy.head || enemy.eyes?.[0] || enemy.root;
     top.getWorldPosition(bossBarPoint);
@@ -4852,8 +4889,8 @@ xrLabel.visible = false;
 scene.add(xrLabel);
 let xrLabelCopy = "";
 function drawXRText(result = false) {
-  const first = result ? $("resultTitle").textContent : levels[current].name + "   ·   " + $("diamonds").textContent;
-  const second = result ? "Trigger · " + $("resultAction").textContent : $("health").textContent + "   ·   " + $("monsterHealth").textContent;
+  const first = result ? $("resultTitle").textContent : levels[current].name + "   ·   Diamonds " + $("diamonds").textContent;
+  const second = result ? "Trigger · " + $("resultAction").textContent : "Coins " + $("health").textContent + "   ·   " + $("monsterHealth").textContent;
   const combined = first + second;
   if (combined === xrLabelCopy) return;
   xrLabelCopy = combined;
@@ -4946,11 +4983,9 @@ function toggleCamera() {
 $("start").addEventListener("click", () => play(selected));
 $("xrStart").addEventListener("click", startXR);
 $("cameraMode").addEventListener("click", toggleCamera);
-$("gear").addEventListener("click", () => { lobby(); showScreen("gear"); });
 $("returnGear").addEventListener("click", () => { lobby(); showScreen("gear"); });
 $("reload").addEventListener("click", reload);
 $("resultAction").addEventListener("click", () => play(resultNext));
-$("mouseAim").addEventListener("click", toggleMouseAim);
 $("jumpButton").addEventListener("pointerdown", event => { event.preventDefault(); jump(); });
 $("dodgeButton").addEventListener("pointerdown", event => { event.preventDefault(); dodge(); });
 $("sneakButton").addEventListener("click", () => setSneak(!sneaking));
@@ -4975,10 +5010,15 @@ let drag = null;
 const mouseLocked = () => document.pointerLockElement === screen;
 let leavingLock = false;
 // Mouse aim is only turned on when you ask for it (M key or the button), so your mouse never gets stuck.
+function lockMouse() {
+  try { renderer.domElement.requestPointerLock?.()?.catch?.(() => {}); } catch {}
+}
 function toggleMouseAim() {
   if (phase !== "playing" || renderer.xr.isPresenting) return;
+  prefs.mouseAim = !mouseLocked();
+  save();
   if (mouseLocked()) { leavingLock = true; document.exitPointerLock(); return; }
-  try { screen.requestPointerLock?.()?.catch?.(() => {}); } catch {}
+  lockMouse();
 }
 addEventListener("mousemove", event => {
   if (!mouseLocked() || phase !== "playing") return;
@@ -5001,6 +5041,8 @@ screen.addEventListener("pointerdown", event => {
       attack();
       return;
     }
+    // Mouse aim is on: the first click grabs the mouse instead of shooting.
+    if (prefs.mouseAim && $("settings").hidden) { lockMouse(); return; }
   }
   drag = { x: event.clientX, y: event.clientY, length: 0, at: time };
   try { screen.setPointerCapture(event.pointerId); } catch {}
@@ -5034,8 +5076,11 @@ screen.addEventListener("wheel", event => {
   }
 }, { passive: false });
 for (const event of ["pointerup", "pointercancel"]) addEventListener(event, () => { attackHeld = false; });
-// Arrow keys turn you (like a car); A and D step sideways.
+// Arrow keys: up/down walk. With mouse aim on, left/right step sideways (the mouse turns you);
+// with mouse aim off they turn you like a car. W A S D always move.
 const keyboard = new Map([["arrowup", "w"], ["arrowdown", "s"], ["arrowleft", "q"], ["arrowright", "e"]]);
+const strafeArrows = new Map([["arrowleft", "a"], ["arrowright", "d"]]);
+const heldKeys = new Map();
 addEventListener("keydown", event => {
   if (phase !== "playing" || event.altKey || event.ctrlKey || event.metaKey) return;
   const key = event.key.toLowerCase();
@@ -5056,14 +5101,19 @@ addEventListener("keydown", event => {
   }
   if (key === "shift" && !event.repeat) dodge();
   if (key === "c" && !event.repeat) setSneak(!sneaking);
-  const action = keyboard.get(key) || key;
+  const action = ((mouseLocked() || prefs.mouseAim) && strafeArrows.get(key)) || keyboard.get(key) || key;
   if (["w", "a", "s", "d", "q", "e"].includes(action)) {
     event.preventDefault();
+    heldKeys.set(key, action);
     input.add(action);
   }
 });
-addEventListener("keyup", event => input.delete(event.key.toLowerCase() === "f" ? "fire" : keyboard.get(event.key.toLowerCase()) || event.key.toLowerCase()));
-addEventListener("blur", () => { input.clear(); attackHeld = false; drag = null; });
+addEventListener("keyup", event => {
+  const key = event.key.toLowerCase();
+  input.delete(key === "f" ? "fire" : heldKeys.get(key) || keyboard.get(key) || key);
+  heldKeys.delete(key);
+});
+addEventListener("blur", () => { heldKeys.clear(); input.clear(); attackHeld = false; drag = null; });
 
 // Smooth play: if the computer is struggling, draw fewer pixels and fewer effects.
 // Graphics: "auto" watches the speed and only lowers effects if the game is really slow
@@ -5117,6 +5167,10 @@ function frame(timestamp) {
   let dt = lastTime ? clamp(time - lastTime, 0, .05) : .016;
   if (phase === "playing" && !$("settings").hidden) dt = 0;
   lastTime = time;
+  if (phase === "playing" && dt > 0 && helpClock < 20) {
+    helpClock += dt;
+    if (helpClock >= 20) document.body.classList.add("help-done");
+  }
   if (phase === "lobby") {
     display.root.rotation.y = wardrobeAngle;
     display.root.position.y = display.soldier ? 0 : .014 * Math.sin(time * 2);

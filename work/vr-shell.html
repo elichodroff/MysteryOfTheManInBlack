@@ -131,21 +131,35 @@ body[data-screen=levels] #lobby .missions{align-content:start;overflow:auto;padd
 @keyframes tilt{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
 @media (prefers-reduced-motion:reduce){#rotateTip b{animation:none}}
 
-#vitals{position:fixed;left:50%;bottom:clamp(14px,2.6vw,26px);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;z-index:3}
-#hearts{display:flex;gap:6px}.heart{position:relative;display:block;width:34px;height:31px;font-size:31px;line-height:31px;color:#3a2a2a;filter:drop-shadow(0 2px 3px #000)}
-.heart::before{content:"♥";position:absolute;inset:0;text-align:center}.heart i{position:absolute;left:0;top:0;bottom:0;width:100%;overflow:hidden;color:#e5332a;font-style:normal;transition:width .25s}
-.heart i::before{content:"♥";display:block;width:34px;text-align:center;text-shadow:0 0 8px #ff3b2f80}
+#vitals{position:fixed;right:clamp(12px,2.4vw,24px);bottom:clamp(12px,2.4vw,24px);display:flex;flex-direction:column;align-items:flex-end;gap:6px;pointer-events:none;z-index:3}
+#hearts{display:flex;gap:4px}.heart{position:relative;display:block;width:30px;height:29px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 31'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='.3' y2='1'%3E%3Cstop offset='0' stop-color='%233a342e'/%3E%3Cstop offset='1' stop-color='%23171412'/%3E%3C/linearGradient%3E%3Cfilter id='d' x='0' y='0' width='1' height='1'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 .05  0 0 0 0 .05  0 0 0 0 .02  0 0 0 -2.4 1.3'/%3E%3CfeComposite in2='SourceGraphic' operator='in'/%3E%3C/filter%3E%3C/defs%3E%3Cpath d='M16 29.5C6.4 22 1 16 1 9.8 1 5.2 4.5 1.8 8.7 1.8c3.2 0 5.6 1.8 7.3 4.6 1.7-2.8 4.1-4.6 7.3-4.6 4.2 0 7.7 3.4 7.7 8 0 6.2-5.4 12.2-15 19.7z' fill='url%28%23g%29' stroke='%230b0908' stroke-width='1.5'/%3E%3Cpath d='M16 29.5C6.4 22 1 16 1 9.8 1 5.2 4.5 1.8 8.7 1.8c3.2 0 5.6 1.8 7.3 4.6 1.7-2.8 4.1-4.6 7.3-4.6 4.2 0 7.7 3.4 7.7 8 0 6.2-5.4 12.2-15 19.7z' filter='url%28%23d%29'/%3E%3Cpath d='M6 7.5l4.5 3.2M21.5 5l-2.6 4.6M24.5 16.5l3-2.4M11 20l2.2-1.4' stroke='%23140805' stroke-width='.7' stroke-linecap='round' opacity='.75'/%3E%3Cpath d='M7 6.2c1.5-1.4 3.4-1.7 5-.9' stroke='%23ffffff' stroke-width='.9' fill='none' opacity='.13'/%3E%3C/svg%3E") center/100% 100% no-repeat;filter:drop-shadow(0 2px 2px #000) sepia(.25)}
+.heart i{position:absolute;left:0;top:0;bottom:0;width:100%;overflow:hidden;transition:width .25s}.heart i::before{content:"";display:block;width:30px;height:29px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 31'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='.3' y2='1'%3E%3Cstop offset='0' stop-color='%239b2a1f'/%3E%3Cstop offset='1' stop-color='%233f0b07'/%3E%3C/linearGradient%3E%3Cfilter id='d' x='0' y='0' width='1' height='1'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 .09  0 0 0 0 .09  0 0 0 0 .02  0 0 0 -2.4 1.3'/%3E%3CfeComposite in2='SourceGraphic' operator='in'/%3E%3C/filter%3E%3C/defs%3E%3Cpath d='M16 29.5C6.4 22 1 16 1 9.8 1 5.2 4.5 1.8 8.7 1.8c3.2 0 5.6 1.8 7.3 4.6 1.7-2.8 4.1-4.6 7.3-4.6 4.2 0 7.7 3.4 7.7 8 0 6.2-5.4 12.2-15 19.7z' fill='url%28%23g%29' stroke='%23120604' stroke-width='1.5'/%3E%3Cpath d='M16 29.5C6.4 22 1 16 1 9.8 1 5.2 4.5 1.8 8.7 1.8c3.2 0 5.6 1.8 7.3 4.6 1.7-2.8 4.1-4.6 7.3-4.6 4.2 0 7.7 3.4 7.7 8 0 6.2-5.4 12.2-15 19.7z' filter='url%28%23d%29'/%3E%3Cpath d='M6 7.5l4.5 3.2M21.5 5l-2.6 4.6M24.5 16.5l3-2.4M11 20l2.2-1.4' stroke='%23140805' stroke-width='.7' stroke-linecap='round' opacity='.75'/%3E%3Cpath d='M7 6.2c1.5-1.4 3.4-1.7 5-.9' stroke='%23ffffff' stroke-width='.9' fill='none' opacity='.13'/%3E%3C/svg%3E") center/100% 100% no-repeat}
 #vitals.ouch #hearts{animation:ouch .35s}@keyframes ouch{0%,100%{transform:none}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
-#armorBar{display:flex;align-items:center;gap:7px;background:#11151ae0;border:1px solid #6f8fb0;border-radius:6px;padding:4px 9px}#armorBar[hidden]{display:none}
-#armorBar .shield{font-size:16px}#armorBar .track{width:170px;height:10px;background:#2a2f36;border-radius:5px;overflow:hidden}
-#armorFill{display:block;height:100%;background:linear-gradient(#9fc6ee,#3f77b0);transition:width .25s}#armorBar small{color:#cfe0f2;font-size:.72rem;min-width:70px}
+#armorBar{display:flex;align-items:center;gap:7px;background:#14161599;border:1px solid #5d6b60;border-radius:4px;padding:3px 8px}#armorBar[hidden]{display:none}
+#armorBar .shield{font-size:14px;filter:grayscale(.6)}#armorBar .track{width:130px;height:8px;background:#232622;border-radius:2px;overflow:hidden;box-shadow:inset 0 1px 2px #000}
+#armorFill{display:block;height:100%;background:linear-gradient(#a9b4aa,#56635a);transition:width .25s}#armorBar small{color:#cdd3cb;font-size:.7rem;min-width:62px;text-align:right}
 #armorBar.broken{border-color:#c0392b}#armorBar.broken small{color:#ff6b5b}
 #bossBar{position:fixed;transform:translate(-50%,-100%);pointer-events:none;text-align:center;z-index:1;min-width:200px}#bossBar[hidden]{display:none}
 #bossBar b{display:block;font:700 .9rem Georgia,serif;color:#f4e8d1;letter-spacing:.04em}
 #bossBar .track{height:11px;width:220px;margin:3px auto;background:#1b0d0bd0;border:1px solid #000;border-radius:3px;overflow:hidden;box-shadow:0 0 0 1px #6b2a22}
 #bossFill{display:block;height:100%;transition:width .2s}#bossBar small{color:#e8d6c4;font-size:.7rem}
 body.phone-ui #vitals,body:not(.gaming) #vitals{}
-@media (max-height:540px){#vitals{bottom:6px;gap:3px}.heart{width:22px;height:20px;font-size:20px;line-height:20px}.heart i::before{width:22px}#armorBar{padding:2px 6px}#armorBar .track{width:90px;height:7px}#armorBar small{font-size:.6rem;min-width:0}#bossBar .track{width:150px}#bossBar{min-width:150px}}
+@media (max-height:540px){#vitals{right:auto;left:50%;transform:translateX(-50%);bottom:auto;top:6px;gap:3px;align-items:center}.heart{width:21px;height:20px}.heart i::before{width:21px;height:20px}#armorBar{padding:2px 6px}#armorBar .track{width:90px;height:7px}#armorBar small{font-size:.6rem;min-width:0}#bossBar .track{width:150px}#bossBar{min-width:150px}}
+
+/* game screen: small level card, weapon bar at the bottom middle, gear icon top right */
+#gameUI .top .hud{padding:7px 11px}#gameUI .hud strong#levelLabel{font-size:.95rem!important;margin:1px 0 5px;letter-spacing:.01em}
+#gameUI .stats{gap:6px}.stat{display:inline-flex;align-items:center;gap:6px;background:#0c0b0a99;border:1px solid #ffffff1f;border-radius:999px;padding:2px 10px 2px 4px;font:600 .82rem/1.4 system-ui,sans-serif;color:#efe6d4!important;font-variant-numeric:tabular-nums}
+.stat::before{content:"";width:14px;height:14px;flex:none}
+.stat.gem::before{background:linear-gradient(135deg,#d9f4ff,#55b4ec 45%,#1b5a95);clip-path:polygon(50% 0,100% 38%,50% 100%,0 38%);filter:drop-shadow(0 0 3px #6fc8ff)}
+.stat.coin::before{border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff0b0,#d7a634 45%,#7a5a14);box-shadow:inset 0 0 0 1.5px #8c6a1c}
+#monsterHealth,#playerWeapon{display:none!important}
+#weaponBar{top:auto!important;bottom:clamp(12px,2.4vw,24px);gap:4px}#weaponBar .slot{min-width:72px;padding:3px 8px;font-size:.68rem;border-radius:6px;background:#0d0c0bb3}#weaponBar .slot b{font-size:.8rem}
+#settingsGame{position:fixed;top:10px;right:12px;z-index:30;width:40px;height:40px;border-radius:50%;padding:0;font-size:1.3rem;line-height:1;background:#16120cd0;border:1px solid #c9a86a99;color:var(--gold);cursor:pointer;pointer-events:auto}
+#settingsGame:hover{background:#2a2013}
+body.help-done .controls,body.help-done #mouseAimTip{display:none!important}
+.my-loadout{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:4px 0 14px}.loadout-chip{display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 4px;border:1px solid var(--gold);border-radius:6px;background:#2b2216;color:var(--ink);font-size:.78rem;text-align:center}
+.loadout-chip b{color:var(--gold)}.loadout-chip.empty{border-style:dashed;border-color:#ffffff40;background:transparent;color:var(--dim)}#armoryCoins.warn{color:#ff8a6b;font-weight:700}
+@media (max-height:540px){#weaponBar{bottom:6px}#weaponBar .slot{min-width:0;padding:2px 6px;font-size:.6rem}#settingsGame{width:34px;height:34px;font-size:1.1rem;top:6px;right:8px}}
 </style>
 </head>
 <body>
@@ -156,10 +170,9 @@ body.phone-ui #vitals,body:not(.gaming) #vitals{}
   <p class="avatar-tip">Drag to turn your character · Scroll to zoom</p>
   <section class="wardrobe" aria-label="Character and equipment">
     <h2>Character</h2>
-    <fieldset><legend>Character</legend><div class="choices" id="characters"><button data-character="amin">Amin</button><button data-character="william">William</button><button data-character="ethan">Ethan</button><button data-character="kai">Kai</button><button data-character="leo">Leo</button><button data-character="custom" id="customButton" class="custom-hero">✏️ Make your own</button></div><p id="heroAbout" class="compact"></p><div id="designer" hidden><label class="name-box">Your name<input id="heroName" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Type a name"></label><div id="designParts"></div><button id="randomHero" class="compact">🎲 Surprise me</button></div></fieldset>
+    <fieldset><legend>Character</legend><div class="choices" id="characters"><button data-character="amin">Amin</button><button data-character="william">William</button><button data-character="ethan">Ethan</button><button data-character="kai">Kai</button><button data-character="leo">Leo</button><button data-character="custom" id="customButton" class="custom-hero">✏️ Make your own</button></div><p id="heroAbout" class="compact"></p><div id="designer" hidden><label class="name-box">Your name<input id="heroName" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Type a name"></label><div id="designParts"></div></div></fieldset>
     <fieldset><legend>Outfit</legend><div class="choices" id="outfits"><button data-outfit="trail">Trail</button><button data-outfit="frost">Frost</button><button data-outfit="shadow">Shadow</button></div></fieldset>
     <fieldset hidden><legend>Weapon</legend><select id="weapons" aria-label="Weapon"></select><p id="weaponInfo"></p></fieldset>
-    <fieldset><legend>Armor</legend><button id="shopOpen" class="shop-open">Armor shop · <span id="coinCount">0</span> coins</button></fieldset>
     <p id="vr-status" role="status" hidden></p>
   </section>
   <section class="missions" aria-label="Level select">
@@ -194,17 +207,17 @@ body.phone-ui #vitals,body:not(.gaming) #vitals{}
   </nav>
 </main>
 <section id="gameUI" aria-label="Game controls" hidden><div id="rotateTip" role="status"><b>📱</b>Turn your phone sideways to play</div>
-  <div id="fear" aria-hidden="true"></div><nav id="weaponBar" aria-label="Weapons"></nav><div id="mouseAimTip" hidden>🖱 Mouse aim ON · press <b>Esc</b> to get your mouse back</div><div id="callouts" aria-live="polite"></div>
+  <div id="fear" aria-hidden="true"></div><button id="settingsGame" aria-label="Pause and settings" title="Pause and settings (Esc)">⚙︎</button><nav id="weaponBar" aria-label="Weapons"></nav><div id="mouseAimTip" hidden>🖱 Mouse aim ON · press <b>Esc</b> to get your mouse back</div><div id="callouts" aria-live="polite"></div>
   <aside id="ammo" hidden aria-label="Bullets"><p class="eyebrow">Bullets</p><div><b id="ammoCount">0</b><span id="ammoMax">/ 0</span></div><div id="ammoBullets"></div><small id="ammoHint"></small></aside>
   <div class="top">
-    <div class="hud"><p class="eyebrow" id="playerLabel"></p><strong id="levelLabel"></strong><div class="stats"><span id="diamonds"></span><span id="health"></span><span id="monsterHealth"></span><span id="playerWeapon"></span></div></div>
-    <div class="navigation"><figure class="map-frame"><figcaption><span>Map</span><span>N ↑</span></figcaption><canvas id="miniMap" aria-label="Map of explored passages. The gold dot is your location."></canvas></figure><div class="toolbar"><button id="cameraMode" class="compact">First person</button><button id="gear" class="compact">Character</button><button id="scopeButton" class="compact">🔭 Scope (Z)</button><button id="mouseAim" class="compact">🖱 Mouse aim (M)</button><button id="settingsGame" class="compact">⚙︎ Settings (Esc)</button></div></div>
+    <div class="hud"><p class="eyebrow" id="playerLabel"></p><strong id="levelLabel"></strong><div class="stats"><span id="diamonds" class="stat gem"></span><span id="health" class="stat coin"></span><span id="monsterHealth" hidden></span><span id="playerWeapon" hidden></span></div></div>
+    <div class="navigation"><figure class="map-frame"><figcaption><span>Map</span><span>N ↑</span></figcaption><canvas id="miniMap" aria-label="Map of explored passages. The gold dot is your location."></canvas></figure><div class="toolbar"><button id="cameraMode" class="compact">First person</button><button id="scopeButton" class="compact">🔭 Scope (Z)</button></div></div>
   </div>
   <div class="crosshair" aria-hidden="true"></div>
   <div id="bossBar" hidden aria-hidden="true"><b id="bossName"></b><div class="track"><i id="bossFill"></i></div><small id="bossNumbers"></small></div>
   <div id="vitals" aria-label="Your health and armor"><div id="hearts"></div><div id="armorBar" hidden><span class="shield">🛡</span><div class="track"><i id="armorFill"></i></div><small id="armorText"></small></div></div>
   <div class="bottom">
-    <div class="hud"><p class="status" id="status" role="status"></p><p class="controls">Press M for mouse aim (Esc to get your mouse back) · ←/→ turn · W/S move · A/D step sideways · Scroll to zoom · Esc or P = pause & settings · 1 knife 2 handgun 3 main gun 4 sniper · Click or F to shoot · Space jump · Shift dodge roll · C sneak · R reload · V change view</p></div>
+    <div class="hud"><p class="status" id="status" role="status"></p><p class="controls">Move the mouse to aim · W/S or ↑/↓ walk · A/D or ←/→ step sideways · M mouse aim on/off · Scroll to zoom · Esc or ⚙︎ = pause & settings · 1-4 switch weapons · Click or F to shoot · Space jump · Shift dodge roll · C sneak · R reload · V change view</p></div>
     <div class="touch"><nav aria-label="Move"><button data-key="w" aria-label="Forward">↑</button><button data-key="q" aria-label="Turn left">↺</button><button data-key="s" aria-label="Back">↓</button><button data-key="e" aria-label="Turn right">↻</button></nav><button id="jumpButton">Jump</button><button id="dodgeButton">Dodge</button><button id="sneakButton" aria-pressed="false">Sneak</button><button id="reload">Reload</button><button id="attack">Attack</button></div>
   </div>
 </section>
