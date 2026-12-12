@@ -217,7 +217,7 @@ const gearItems = {
   tacticalGloves: { slot: "socks", name: "Tactical gloves", need: 1, price: 10, bonus: 1, about: "Hard knuckle guards for a strong grip", color: 0x23251f },
   kneePads: { slot: "socks", name: "Knee & elbow pads", need: 3, price: 25, bonus: 1, about: "Hard pads so you can dive and roll", color: 0x2e3328 }
 };
-const prefs = { custom: { ...customDefault }, character: "amin", outfit: "trail", weapon: "netherite", unlocked: 0, coins: 0, owned: ["none"], armor: "none", gear: {}, loadout: { melee: "knife", pistol: "glock", rifle: "ak", sniper: "sniper" }, slot: "rifle", sound: { master: 80, music: 45, guns: 80, monsters: 85, effects: 70, muted: false } };
+const prefs = { graphics: "auto", custom: { ...customDefault }, character: "amin", outfit: "trail", weapon: "netherite", unlocked: 0, coins: 0, owned: ["none"], armor: "none", gear: {}, loadout: { melee: "knife", pistol: "glock", rifle: "ak", sniper: "sniper" }, slot: "rifle", sound: { master: 80, music: 45, guns: 80, monsters: 85, effects: 70, muted: false } };
 try {
   const previous = JSON.parse(localStorage.getItem("mountain-vr-v1")) || {};
   if (Object.hasOwn(characters, previous.character)) prefs.character = previous.character;
@@ -231,6 +231,7 @@ try {
     prefs.sound.muted = previous.sound.muted === true;
   }
   prefs.seenStory = previous.seenStory === true;
+  if (["auto", "high", "low"].includes(previous.graphics)) prefs.graphics = previous.graphics;
   if (previous.custom && typeof previous.custom === "object") {
     if (typeof previous.custom.name === "string") prefs.custom.name = previous.custom.name.slice(0, 14);
     for (const key of Object.keys(designOptions)) if (Object.hasOwn(designOptions[key].choices, previous.custom[key])) prefs.custom[key] = previous.custom[key];
@@ -263,7 +264,7 @@ try {
   $("error").hidden = false;
   throw new Error("WebGL 2 unavailable");
 }
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); // the Graphics setting picks the final value
 renderer.toneMapping = T.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.23;
 renderer.shadowMap.enabled = true;
@@ -3712,6 +3713,7 @@ for (const input of document.querySelectorAll("#settings input[type=range]")) {
   });
 }
 $("muteAll").addEventListener("change", event => { prefs.sound.muted = event.target.checked; applyVolumes(); save(); });
+for (const button of document.querySelectorAll("[data-graphics]")) button.addEventListener("click", () => { prefs.graphics = button.dataset.graphics; applyGraphics(); save(); });
 addEventListener("keydown", event => {
   if ((event.key === "Escape" || event.key.toLowerCase() === "p") && !$("settings").hidden) {
     openSettings(false);
@@ -3984,6 +3986,7 @@ function updateCameraButton() {
   $("cameraMode").textContent = zoom < .3 ? "Third person" : "First person";
 }
 function play(index) {
+  qualityHoldUntil = performance.now() + 4000; // loading a level is slow for a moment: don't count it
   current = index;
   selected = index;
   phase = "playing";
@@ -4921,16 +4924,18 @@ addEventListener("keyup", event => input.delete(event.key.toLowerCase() === "f" 
 addEventListener("blur", () => { input.clear(); attackHeld = false; drag = null; });
 
 // Smooth play: if the computer is struggling, draw fewer pixels and fewer effects.
+// Graphics: "auto" watches the speed and only lowers effects if the game is really slow
+// for a while, then raises them again when it is fast. "high" and "low" stay fixed.
 const qualitySteps = [
-  { ratio: Math.min(devicePixelRatio, 1.5), glow: true, shadow: 2048 },
-  { ratio: Math.min(devicePixelRatio, 1.5), glow: false, shadow: 1024 },
-  { ratio: Math.min(devicePixelRatio, 1.3), glow: false, shadow: 1024 },
-  { ratio: Math.min(devicePixelRatio, 1.15), glow: false, shadow: 512 }
+  { ratio: Math.min(devicePixelRatio, 2), glow: true, shadow: 2048 },    // 0 sharpest
+  { ratio: Math.min(devicePixelRatio, 1.5), glow: true, shadow: 2048 },  // 1 normal
+  { ratio: Math.min(devicePixelRatio, 1.5), glow: false, shadow: 1024 }, // 2
+  { ratio: Math.min(devicePixelRatio, 1.25), glow: false, shadow: 1024 },// 3 phones
+  { ratio: 1, glow: false, shadow: 512 }                                 // 4 lightest
 ];
-let quality = 0, qualityFrames = 0, qualityStart = 0;
-// Phones start with lighter graphics so the game stays smooth.
 const isPhone = matchMedia("(pointer: coarse)").matches && Math.min(innerWidth, innerHeight) < 600;
-if (isPhone) setTimeout(() => setQuality(2), 0);
+const autoBest = isPhone ? 3 : 1;
+let quality = 1, qualityFrames = 0, qualityStart = 0, slowWindows = 0, fastWindows = 0, qualityHoldUntil = 0;
 function setQuality(step) {
   quality = step;
   const q = qualitySteps[step];
@@ -4945,15 +4950,25 @@ function setQuality(step) {
     sun.shadow.map = null;
   }
 }
+function applyGraphics() {
+  const mode = prefs.graphics;
+  setQuality(mode === "high" ? 0 : mode === "low" ? 4 : autoBest);
+  slowWindows = fastWindows = qualityFrames = 0;
+  for (const button of document.querySelectorAll("[data-graphics]")) button.setAttribute("aria-pressed", button.dataset.graphics === mode);
+}
 function autoQuality(timestamp) {
-  if (phase !== "playing" || renderer.xr.isPresenting || document.hidden) { qualityFrames = 0; return; }
+  if (prefs.graphics !== "auto" || phase !== "playing" || renderer.xr.isPresenting || document.hidden || timestamp < qualityHoldUntil || !$("settings").hidden) { qualityFrames = 0; return; }
   if (!qualityFrames) qualityStart = timestamp;
   qualityFrames++;
   const span = timestamp - qualityStart;
-  if (span < 1200) return;
+  if (span < 3000) return;
   const fps = qualityFrames * 1000 / span;
   qualityFrames = 0;
-  if (fps < 50 && quality < qualitySteps.length - 1) setQuality(quality + 1);
+  slowWindows = fps < 38 ? slowWindows + 1 : 0;
+  fastWindows = fps > 56 ? fastWindows + 1 : 0;
+  // Only step down after 6 slow seconds in a row; step back up after 9 fast seconds.
+  if (slowWindows >= 2 && quality < qualitySteps.length - 1) { setQuality(quality + 1); slowWindows = 0; }
+  else if (fastWindows >= 3 && quality > autoBest) { setQuality(quality - 1); fastWindows = 0; }
 }
 function frame(timestamp) {
   time = timestamp * .001;
@@ -5053,3 +5068,5 @@ loadSoldier();
 
 screen.addEventListener("contextmenu", event => { if (phase === "playing") { event.preventDefault(); setScope(!scoped); } });
 $("scopeButton")?.addEventListener("click", () => setScope(!scoped));
+
+applyGraphics();
