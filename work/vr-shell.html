@@ -160,13 +160,33 @@ body.help-done .controls,body.help-done #mouseAimTip{display:none!important}
 .my-loadout{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:4px 0 14px}.loadout-chip{display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 4px;border:1px solid var(--gold);border-radius:6px;background:#2b2216;color:var(--ink);font-size:.78rem;text-align:center}
 .loadout-chip b{color:var(--gold)}.loadout-chip.empty{border-style:dashed;border-color:#ffffff40;background:transparent;color:var(--dim)}#armoryCoins.warn{color:#ff8a6b;font-weight:700}
 @media (max-height:540px){#weaponBar{bottom:6px}#weaponBar .slot{min-width:0;padding:2px 6px;font-size:.6rem}#settingsGame{width:34px;height:34px;font-size:1.1rem;top:6px;right:8px}}
+
+/* map flush on the left under the level card */
+.left-col{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.left-col .map-frame{margin-left:calc(-1 * clamp(12px,3vw,28px));border:0;border-radius:0 6px 6px 0;background:#0d0f0cb8;padding:4px 6px 5px 8px}
+.left-col .map-frame figcaption{font-size:.62rem;opacity:.75}
+/* buttons show their keyboard key */
+.touch kbd{display:block;margin-top:2px;font:600 .58rem system-ui,sans-serif;color:var(--gold);opacity:.85;letter-spacing:.03em}
+.touch>button{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
+#pauseButtons{flex-wrap:wrap}#pauseHint{color:var(--dim);margin:-6px 0 10px}#resumeLevel[hidden]{display:none}
+/* bottom row: help + buttons on the left, weapons in the middle, hearts on the right; nothing overlaps */
+@media (min-height:541px){
+  .bottom{display:grid!important;grid-template-columns:minmax(0,max-content) minmax(0,1fr) auto;grid-template-areas:"hud hud vit" "touch weap vit";align-items:end;column-gap:14px;row-gap:8px}
+  .bottom>.hud{grid-area:hud;justify-self:start;max-width:min(760px,100%)}
+  .bottom>.touch{grid-area:touch;flex-wrap:wrap;min-width:0}
+  #weaponBar{grid-area:weap;position:static!important;transform:none!important;justify-self:center}
+  .touch>button{padding:5px 10px;min-height:44px}
+  #vitals{grid-area:vit;position:static!important;justify-self:end}
+}
+@media (pointer:coarse){.touch kbd{display:none}}
+@media (max-height:540px){.left-col .map-frame{display:none!important}#cameraMode{position:fixed;right:8px;top:46px;bottom:auto!important;font-size:.68rem!important;width:auto!important;height:auto!important;border-radius:16px!important;padding:5px 10px!important}}
 </style>
 </head>
 <body>
 <div id="view"></div><div id="hit"></div>
 <div id="scopeView" hidden><i></i></div><section id="story" hidden aria-label="Story"><div class="bar top-bar"></div><div class="bar bottom-bar"></div><div id="storyFade"></div><p id="storyText"></p><h1 id="storyTitle">The Mystery of the Man in Black<small>Level 1 · The Mountain of Death</small></h1><button id="storySkip">Skip ⏭</button></section>
 <main id="lobby">
-  <header class="brand"><p>Level 1 · The Mountain of Death</p><h1>The Mystery<br>of the Man<br>in Black</h1><p class="sub">Choose your explorer and gear up for the climb.</p><button class="launch big-play" id="bigPlay">Play</button><button id="watchStory" class="story-link">🎬 Watch the story</button><p class="version-tag" hidden aria-hidden="true">Version 21</p></header>
+  <header class="brand"><p>Level 1 · The Mountain of Death</p><h1>The Mystery<br>of the Man<br>in Black</h1><p class="sub">Choose your explorer and gear up for the climb.</p><button class="launch big-play" id="resumeLevel" hidden>▶ Resume</button><button class="launch big-play" id="bigPlay">Play</button><button id="watchStory" class="story-link">🎬 Watch the story</button><p class="version-tag" hidden aria-hidden="true">Version 21</p></header>
   <p class="avatar-tip">Drag to turn your character · Scroll to zoom</p>
   <section class="wardrobe" aria-label="Character and equipment">
     <h2>Character</h2>
@@ -184,18 +204,7 @@ body.help-done .controls,body.help-done #mouseAimTip{display:none!important}
   <section id="armory" hidden aria-label="Weapons"><div class="shopcard"><p class="eyebrow">Armory</p><h2>Weapons</h2><p id="armoryCoins">Pick any weapon. All of them are unlocked.</p><div id="armoryList"></div></div></section>
   <section id="shop" hidden aria-label="Armor shop"><div class="shopcard"><p class="eyebrow">Army supply</p><h2>Armor shop</h2><p id="shopCoins"></p><div id="shopList"></div></div></section>
   <button id="closePage" hidden aria-label="Close">✕</button>
-<section id="settings" hidden aria-label="Settings"><div class="settings-card">
-  <button id="settingsClose" aria-label="Close settings">✕</button>
-  <p class="eyebrow" id="nowPlaying"></p><h2 id="settingsTitle">Settings</h2><div id="pauseButtons" hidden><button id="resumeGame" class="launch">▶ Resume</button><button id="quitGame">Quit to menu</button></div><h3>Sound</h3>
-  <label class="vol"><span>Main volume</span><input type="range" min="0" max="100" data-volume="master"><b></b></label>
-  <label class="vol"><span>Background music</span><input type="range" min="0" max="100" data-volume="music"><b></b></label>
-  <label class="vol"><span>Shooting sounds</span><input type="range" min="0" max="100" data-volume="guns"><b></b></label>
-  <label class="vol"><span>Monster sounds</span><input type="range" min="0" max="100" data-volume="monsters"><b></b></label>
-  <label class="vol"><span>Other effects</span><input type="range" min="0" max="100" data-volume="effects"><b></b></label>
-  <label class="mute"><input type="checkbox" id="muteAll"> Mute everything</label>
-  <p class="compact">Tip: you hear a test sound when you let go of a slider.</p>
-  <h3>Graphics</h3><div class="choices" id="graphicsChoice"><button data-graphics="auto">Auto</button><button data-graphics="high">High</button><button data-graphics="low">Low (faster)</button></div><p class="compact">Auto keeps it smooth. Pick High for the sharpest picture.</p>
-</div></section>
+
   <button id="settingsBtn" aria-label="Settings">⚙︎</button>
   <div id="coinBadge"><span aria-hidden="true">🪙</span> <b id="coinTop">0</b> coins</div>
   <nav id="tabs" aria-label="Menu">
@@ -206,19 +215,32 @@ body.help-done .controls,body.help-done #mouseAimTip{display:none!important}
     <button data-screen="shop"><span aria-hidden="true">🛡️</span>Armor shop</button>
   </nav>
 </main>
+<section id="settings" hidden aria-label="Settings"><div class="settings-card">
+  <button id="settingsClose" aria-label="Close settings">✕</button>
+  <p class="eyebrow" id="nowPlaying"></p><h2 id="settingsTitle">Settings</h2><div id="pauseButtons" hidden><button id="resumeGame" class="launch">▶ Resume</button><button id="homeFromPause">🏠 Home menu</button><button id="quitGame">Quit level</button></div><p id="pauseHint" class="compact">Home menu keeps your game: change your character, weapons or armor, then press Resume.</p><h3>Sound</h3>
+  <label class="vol"><span>Main volume</span><input type="range" min="0" max="100" data-volume="master"><b></b></label>
+  <label class="vol"><span>Background music</span><input type="range" min="0" max="100" data-volume="music"><b></b></label>
+  <label class="vol"><span>Shooting sounds</span><input type="range" min="0" max="100" data-volume="guns"><b></b></label>
+  <label class="vol"><span>Monster sounds</span><input type="range" min="0" max="100" data-volume="monsters"><b></b></label>
+  <label class="vol"><span>Other effects</span><input type="range" min="0" max="100" data-volume="effects"><b></b></label>
+  <label class="mute"><input type="checkbox" id="muteAll"> Mute everything</label>
+  <p class="compact">Tip: you hear a test sound when you let go of a slider.</p>
+  <h3>Graphics</h3><div class="choices" id="graphicsChoice"><button data-graphics="auto">Auto</button><button data-graphics="high">High</button><button data-graphics="low">Low (faster)</button></div><p class="compact">Auto keeps it smooth. Pick High for the sharpest picture.</p>
+</div></section>
 <section id="gameUI" aria-label="Game controls" hidden><div id="rotateTip" role="status"><b>📱</b>Turn your phone sideways to play</div>
-  <div id="fear" aria-hidden="true"></div><button id="settingsGame" aria-label="Pause and settings" title="Pause and settings (Esc)">⚙︎</button><nav id="weaponBar" aria-label="Weapons"></nav><div id="mouseAimTip" hidden>🖱 Mouse aim ON · press <b>Esc</b> to get your mouse back</div><div id="callouts" aria-live="polite"></div>
+  <div id="fear" aria-hidden="true"></div><button id="settingsGame" aria-label="Pause and settings" title="Pause and settings (Esc)">⚙︎</button><div id="mouseAimTip" hidden>🖱 Mouse aim ON · press <b>Esc</b> to get your mouse back</div><div id="callouts" aria-live="polite"></div>
   <aside id="ammo" hidden aria-label="Bullets"><p class="eyebrow">Bullets</p><div><b id="ammoCount">0</b><span id="ammoMax">/ 0</span></div><div id="ammoBullets"></div><small id="ammoHint"></small></aside>
   <div class="top">
-    <div class="hud"><p class="eyebrow" id="playerLabel"></p><strong id="levelLabel"></strong><div class="stats"><span id="diamonds" class="stat gem"></span><span id="health" class="stat coin"></span><span id="monsterHealth" hidden></span><span id="playerWeapon" hidden></span></div></div>
-    <div class="navigation"><figure class="map-frame"><figcaption><span>Map</span><span>N ↑</span></figcaption><canvas id="miniMap" aria-label="Map of explored passages. The gold dot is your location."></canvas></figure><div class="toolbar"><button id="cameraMode" class="compact">First person</button><button id="scopeButton" class="compact">🔭 Scope (Z)</button></div></div>
+    <div class="left-col"><div class="hud"><p class="eyebrow" id="playerLabel"></p><strong id="levelLabel"></strong><div class="stats"><span id="diamonds" class="stat gem"></span><span id="health" class="stat coin"></span><span id="monsterHealth" hidden></span><span id="playerWeapon" hidden></span></div></div><figure class="map-frame"><figcaption><span>Map</span><span>N ↑</span></figcaption><canvas id="miniMap" aria-label="Map of explored passages. The gold dot is your location."></canvas></figure></div>
+    <div class="navigation"><div class="toolbar"><button id="scopeButton" class="compact">🔭 Scope (Z)</button></div></div>
   </div>
   <div class="crosshair" aria-hidden="true"></div>
   <div id="bossBar" hidden aria-hidden="true"><b id="bossName"></b><div class="track"><i id="bossFill"></i></div><small id="bossNumbers"></small></div>
-  <div id="vitals" aria-label="Your health and armor"><div id="hearts"></div><div id="armorBar" hidden><span class="shield">🛡</span><div class="track"><i id="armorFill"></i></div><small id="armorText"></small></div></div>
+  
   <div class="bottom">
     <div class="hud"><p class="status" id="status" role="status"></p><p class="controls">Move the mouse to aim · W/S or ↑/↓ walk · A/D or ←/→ step sideways · M mouse aim on/off · Scroll to zoom · Esc or ⚙︎ = pause & settings · 1-4 switch weapons · Click or F to shoot · Space jump · Shift dodge roll · C sneak · R reload · V change view</p></div>
-    <div class="touch"><nav aria-label="Move"><button data-key="w" aria-label="Forward">↑</button><button data-key="q" aria-label="Turn left">↺</button><button data-key="s" aria-label="Back">↓</button><button data-key="e" aria-label="Turn right">↻</button></nav><button id="jumpButton">Jump</button><button id="dodgeButton">Dodge</button><button id="sneakButton" aria-pressed="false">Sneak</button><button id="reload">Reload</button><button id="attack">Attack</button></div>
+    <div class="touch"><nav aria-label="Move"><button data-key="w" aria-label="Forward">↑</button><button data-key="q" aria-label="Turn left">↺</button><button data-key="s" aria-label="Back">↓</button><button data-key="e" aria-label="Turn right">↻</button></nav><button id="jumpButton">Jump<kbd>Space</kbd></button><button id="dodgeButton">Dodge<kbd>Shift</kbd></button><button id="sneakButton" aria-pressed="false">Sneak<kbd>C</kbd></button><button id="reload">Reload<kbd>R</kbd></button><button id="cameraMode">First person<kbd>V</kbd></button><button id="attack">Attack<kbd>F</kbd></button></div>
+    <nav id="weaponBar" aria-label="Weapons"></nav><div id="vitals" aria-label="Your health and armor"><div id="hearts"></div><div id="armorBar" hidden><span class="shield">🛡</span><div class="track"><i id="armorFill"></i></div><small id="armorText"></small></div></div>
   </div>
 </section>
 <div id="result" hidden><div class="endcard"><h2 id="resultTitle"></h2><p id="resultCopy"></p><button class="launch" id="resultAction"></button><button id="returnGear">Character</button></div></div>

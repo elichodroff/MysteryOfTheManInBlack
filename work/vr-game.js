@@ -184,6 +184,9 @@ const weaponGroups = {
   Snipers: ["vss", "sniper", "awm", "barrett", "crossbow"],
   Heavy: ["rpk", "m249", "minigun"]
 };
+// Automatic weapons keep firing while you hold the trigger. Snipers, handguns,
+// knives and shotguns fire once per click.
+const autoGuns = new Set([...weaponGroups.Heavy, ...weaponGroups["Submachine guns"], ...weaponGroups["Assault rifles"]]);
 // You carry exactly four weapons of your choice and swap with keys 1-4.
 const loadoutSlots = { s1: { label: "Weapon 1", key: "1" }, s2: { label: "Weapon 2", key: "2" }, s3: { label: "Weapon 3", key: "3" }, s4: { label: "Weapon 4", key: "4" } };
 const slotNames = Object.keys(loadoutSlots);
@@ -3655,7 +3658,7 @@ function updateShop() {
 }
 function updateArmory() {
   const count = pickedCount();
-  $("armoryCoins").textContent = armoryWarning || (count === slotNames.length
+  $("armoryCoins").textContent = armoryWarning || armoryNote || (count === slotNames.length
     ? "Ready! Keys 1-4 switch between these in the game. Tap one to swap it out."
     : "Pick 4 weapons. You have " + count + " of 4. Tap a weapon to add it, tap it again to take it out.");
   $("armoryCoins").classList.toggle("warn", Boolean(armoryWarning));
@@ -3685,7 +3688,7 @@ function updateArmory() {
       const name = document.createElement("strong");
       name.textContent = spec.name;
       const info = document.createElement("small");
-      info.textContent = spec.use + " · " + spec.damage + " damage" + (magazines[key] ? " · " + magazines[key] + " bullets" : "");
+      info.textContent = spec.use + (autoGuns.has(key) ? " · Auto fire" : "") + " · " + spec.damage + " damage" + (magazines[key] ? " · " + magazines[key] + " bullets" : "");
       button.append(name, info);
       button.addEventListener("click", () => { chooseWeapon(key); updateArmory(); if (armoryWarning) $("armoryCoins").scrollIntoView({ block: "nearest" }); });
       grid.append(button);
@@ -3749,7 +3752,51 @@ addEventListener("keydown", event => {
   }
 });
 $("resumeGame").addEventListener("click", () => openSettings(false));
-$("quitGame").addEventListener("click", () => { openSettings(false); lobby(); });
+$("quitGame").addEventListener("click", () => { pausedLevel = null; openSettings(false); lobby(); });
+// Pause -> Home menu: change character, weapons or armor, then Resume the same level.
+let pausedLevel = null;
+$("homeFromPause").addEventListener("click", () => {
+  ammoBank[prefs.weapon] = ammo; // remember bullets left in the gun you were holding
+  pausedLevel = { armorMax: maxArmor(), position: position.clone(), yaw, pitch };
+  $("settings").hidden = true;
+  lobby();
+  showScreen("home");
+});
+function resumeLevel() {
+  if (!pausedLevel || needWeapons()) return;
+  const saved = pausedLevel;
+  pausedLevel = null;
+  if (prefs.mouseAim && matchMedia("(pointer: fine)").matches) lockMouse();
+  phase = "playing";
+  $("lobby").hidden = true;
+  $("gameUI").hidden = false;
+  $("result").hidden = true;
+  document.body.classList.add("gaming");
+  stage.visible = false;
+  world.visible = true;
+  setScene(levels[current].theme);
+  applyMood(levels[current]);
+  position.copy(saved.position);
+  yaw = saved.yaw;
+  pitch = saved.pitch;
+  // new armor counts right away; damage you already took stays
+  const most = maxArmor();
+  armor = clamp(armor + most - saved.armorMax, 0, most);
+  player?.root.removeFromParent();
+  player = avatar(world);
+  equipHands();
+  ammo = ammoBank[prefs.weapon] ?? magazines[prefs.weapon] ?? 0;
+  reloadUntil = 0;
+  attackHeld = false;
+  input.clear();
+  qualityHoldUntil = performance.now() + 2000;
+  updateAmmo();
+  updateWeaponBar();
+  updateHud();
+  updateCamera();
+  tell("Back in the fight!");
+}
+$("resumeLevel").addEventListener("click", resumeLevel);
 addEventListener("keydown", event => {
   if (event.key === "Escape" && phase === "lobby" && document.body.dataset.screen !== "home") showScreen("home");
 });
@@ -4020,11 +4067,14 @@ for (const [label, keys] of Object.entries(weaponGroups)) {
   $("weapons").append(section);
 }
 // Tap a weapon to add it to your four, tap it again to take it out.
-let armoryWarning = "";
+let armoryWarning = "", armoryNote = "";
 function chooseWeapon(key) {
-  armoryWarning = "";
+  armoryWarning = armoryNote = "";
   const have = slotNames.find(slot => prefs.loadout[slot] === key);
-  if (have) prefs.loadout[have] = null;
+  if (have) {
+    prefs.loadout[have] = null;
+    armoryNote = "Took out the " + weapons[key].name + ". Pick another weapon for the empty slot.";
+  }
   else {
     const free = slotNames.find(slot => !prefs.loadout[slot]);
     if (!free) { armoryWarning = "You already have 4 weapons. Tap one of yours to take it out first."; return; }
@@ -4115,10 +4165,11 @@ function updateHud() {
   $("playerWeapon").textContent = weapons[prefs.weapon].name;
 }
 function updateCameraButton() {
-  $("cameraMode").textContent = zoom < .3 ? "Third person" : "First person";
+  $("cameraMode").replaceChildren(zoom < .3 ? "Third person" : "First person", Object.assign(document.createElement("kbd"), { textContent: "V" }));
 }
 function play(index) {
   if (needWeapons()) return;
+  pausedLevel = null;
   // mouse aim is on by default (needs a click, so it works right after Play is pressed)
   if (prefs.mouseAim && matchMedia("(pointer: fine)").matches && !renderer.xr.isPresenting) lockMouse();
   helpClock = 0;
@@ -4163,6 +4214,14 @@ function play(index) {
   zoom = 2.5;
   updateCameraButton();
   player = avatar(world);
+  ammoBank = {};
+  equipHands();
+  tell(enemy.dormant ? "Find all " + crystals.length + " diamonds. Then the Crystal Knight will awaken."
+    : "Find " + crystals.length + " diamonds and defeat the " + levels[current].foe + ".");
+  updateHud();
+  updateCamera();
+}
+function equipHands() {
   hands?.removeFromParent();
   hands = group(camera, .23, -.29, -.57);
   mesh(hands, capsuleGeo(.055, .26), garments[prefs.outfit][0], .05, -.1, .16).rotation.x = 1.25;
@@ -4170,7 +4229,6 @@ function play(index) {
   mesh(hands, smooth, leather, 0, -.015, -.02, .05, .045, .065);
   for (let f = 0; f < 4; f++) mesh(hands, capsuleGeo(.012, .045), leather, -.03 + f * .02, -.045, -.05).rotation.x = .6;
   mesh(hands, capsuleGeo(.013, .04), leather, .045, 0, -.03).rotation.z = 1;
-  ammoBank = {};
   readyWeapon();
   makeHeldWeapon();
   // A spare magazine used for the reload animation.
@@ -4178,10 +4236,6 @@ function play(index) {
   slab(reloadMag, blued, [[-.03, 0], [.03, 0], [.045, -.16], [-.015, -.17]], .03);
   bar(reloadMag, brass, 0, .008, 0, .018, .012, .04);
   reloadMag.visible = false;
-  tell(enemy.dormant ? "Find all " + crystals.length + " diamonds. Then the Crystal Knight will awaken."
-    : "Find " + crystals.length + " diamonds and defeat the " + levels[current].foe + ".");
-  updateHud();
-  updateCamera();
 }
 function lobby() {
   if (document.pointerLockElement) { leavingLock = true; document.exitPointerLock(); }
@@ -4215,6 +4269,8 @@ function lobby() {
   input.clear();
   updateGear();
   updateLevels();
+  $("resumeLevel").hidden = !pausedLevel;
+  if (pausedLevel) $("resumeLevel").textContent = "▶ Resume " + levels[current].name;
 }
 function end(won) {
   if (document.pointerLockElement) { leavingLock = true; document.exitPointerLock(); }
@@ -5031,7 +5087,6 @@ document.addEventListener("pointerlockchange", () => {
   if (!mouseLocked() && phase === "playing" && $("settings").hidden && !leavingLock) openSettings(true);
   leavingLock = false;
   $("mouseAimTip").hidden = !mouseLocked();
-  if (phase === "playing") tell(mouseLocked() ? "Mouse aim ON. Move the mouse to turn, click to shoot. Press Esc to get your mouse back." : "Mouse aim off. You have your mouse back. Press M to aim with the mouse again.");
 });
 screen.addEventListener("pointerdown", event => {
   if (event.button !== 0) return;
@@ -5095,13 +5150,13 @@ addEventListener("keydown", event => {
   if (key === "z" && !event.repeat) setScope(!scoped);
   const slotKey = Object.keys(loadoutSlots).find(slot => loadoutSlots[slot].key === key);
   if (slotKey && !event.repeat) switchWeapon(slotKey);
-  if (key === "f") {
+  if (key === "f" && !event.repeat) {
     input.add("fire");
     attack();
   }
   if (key === "shift" && !event.repeat) dodge();
   if (key === "c" && !event.repeat) setSneak(!sneaking);
-  const action = ((mouseLocked() || prefs.mouseAim) && strafeArrows.get(key)) || keyboard.get(key) || key;
+  const action = (mouseLocked() && strafeArrows.get(key)) || keyboard.get(key) || key;
   if (["w", "a", "s", "d", "q", "e"].includes(action)) {
     event.preventDefault();
     heldKeys.set(key, action);
@@ -5111,6 +5166,8 @@ addEventListener("keydown", event => {
 addEventListener("keyup", event => {
   const key = event.key.toLowerCase();
   input.delete(key === "f" ? "fire" : heldKeys.get(key) || keyboard.get(key) || key);
+  // never leave a step or turn stuck, whichever way the arrow was used
+  if (strafeArrows.has(key)) { input.delete(strafeArrows.get(key)); input.delete(keyboard.get(key)); }
   heldKeys.delete(key);
 });
 addEventListener("blur", () => { heldKeys.clear(); input.clear(); attackHeld = false; drag = null; });
@@ -5197,7 +5254,8 @@ function frame(timestamp) {
       shake = Math.max(0, shake - dt);
       pulseVeins(time);
       updateCamera();
-      if (!renderer.xr.isPresenting && (input.has("fire") || attackHeld)) attack();
+      // hold to keep firing: only machine guns, submachine guns and assault rifles are automatic
+      if (!renderer.xr.isPresenting && (input.has("fire") || attackHeld) && autoGuns.has(prefs.weapon)) attack();
       tickMonster(dt);
       const step = forward || sideways ? Math.sin(time * 11) * .42 : 0;
       player.legs[0].rotation.x = step;
