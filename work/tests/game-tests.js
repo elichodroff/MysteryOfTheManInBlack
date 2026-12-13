@@ -251,6 +251,76 @@
     expect(typeof radioClick === "undefined" && typeof radioHiss === "undefined", "the radio click/hiss is still there");
   });
 
+  // ---------- your soldier, sidekicks, torches, gun sounds ----------
+  test("You play your own soldier; the others are sidekicks", async () => {
+    prefs.sidekick = "ethan";
+    await startLevel(0);
+    expect(prefs.character === "custom", "you are not your own soldier");
+    expect(buddy && buddy.key === "ethan", "Ethan did not come along");
+    expect(!document.querySelector("[data-character]"), "the old character picker is still there");
+    expect(document.querySelectorAll("[data-sidekick]").length === 6, "the sidekick picker is missing");
+  });
+  test("The sidekick follows you and shoots the monster", async () => {
+    prefs.sidekick = "amin";
+    await startLevel(0);
+    const e = enemy.root.position;
+    let spot = null;
+    for (let a = 0; a < 24 && !spot; a++) for (const r of [6, 5, 4]) {
+      const x = e.x + Math.sin(a / 24 * 6.283) * r, z = e.z + Math.cos(a / 24 * 6.283) * r;
+      if (canStand(x, z, .4) && clearLine(x, z, e.x, e.z)) { spot = [x, z]; break; }
+    }
+    position.set(spot[0], 0, spot[1]);
+    enemy.hp = 500;
+    const before = enemy.hp;
+    for (let i = 0; i < 600; i++) { updateBuddy(1 / 60); enemy.root.position.copy(e); }
+    const far = Math.hypot(buddy.body.root.position.x - position.x, buddy.body.root.position.z - position.z);
+    expect(far > 1.5 && far < 6, "the sidekick is " + far.toFixed(1) + " m away");
+    expect(buddy.shots > 0, "the sidekick never fired");
+    expect(enemy.hp < before || (enemy.minionList || []).some(m => !m.alive), "the sidekick never hurt anything");
+  });
+  test("No sidekick means you go alone", async () => {
+    prefs.sidekick = "none";
+    await startLevel(0);
+    expect(buddy === null, "a sidekick still came along");
+    prefs.sidekick = "amin";
+  });
+  test("No torch floats in the air", async () => {
+    for (let level = 0; level < levels.length; level++) {
+      await startLevel(level);
+      const ray = new T.Raycaster();
+      for (const flame of embers) {
+        const p = flame.getWorldPosition(new T.Vector3());
+        const holder = flame.parent !== world ? flame.parent : null;
+        if (holder) {
+          // wall torch: there must be a wall right behind it
+          const back = holder.children.find(c => c.geometry === roundCyl && c.scale.y > .2).position.clone().setY(0).normalize();
+          ray.set(new T.Vector3(p.x, 1.64, p.z), back);
+          ray.far = .6;
+          ray.camera = camera;
+          const hit = ray.intersectObjects(world.children.filter(c => c !== holder), true).find(h => h.object.isMesh);
+          expect(hit, levels[level].name + ": a wall torch has no wall behind it");
+        } else {
+          // standing torch: its pole reaches the ground
+          const pole = world.children.find(c => c.geometry === cylinder && Math.abs(c.position.x - p.x) < .01 && Math.abs(c.position.z - p.z) < .01);
+          expect(pole && pole.position.y - pole.scale.y / 2 <= .01, levels[level].name + ": a torch has no pole down to the ground");
+        }
+      }
+    }
+  });
+  test("Gun sounds are real recorded-style shots, not hiss", () => {
+    const a = sound();
+    for (const type of Object.keys(shotTypes)) {
+      const data = renderShot(a, shotTypes[type]).getChannelData(0);
+      expect(data.every(Number.isFinite), type + " has broken samples");
+      let peak = 0, early = 0;
+      for (let i = 0; i < data.length; i++) {
+        peak = Math.max(peak, Math.abs(data[i]));
+        if (i < a.sampleRate * .01) early = Math.max(early, Math.abs(data[i]));
+      }
+      expect(early >= peak * .6, type + " doesn't start with a strong bang");
+    }
+  });
+
   // ---------- map ----------
   test("Exit gate shows on the map: red when locked, green when open", async () => {
     await startLevel(0);

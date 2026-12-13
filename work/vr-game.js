@@ -111,7 +111,7 @@ const levels = [
 const characters = {
   amin: { name: "Amin", skin: 0x9c6747, hair: 0x241a17, stature: .97, tint: 0xf0cc8a, about: "Heavy gunner: black gas mask, sand-colored gear, chest rig and a big backpack",
     bones: { LeftArm: [1.35, 1, 1.35], RightArm: [1.35, 1, 1.35], LeftForeArm: [1.12, 1, 1.12], RightForeArm: [1.12, 1, 1.12], LeftUpLeg: [1.25, 1, 1.25], RightUpLeg: [1.25, 1, 1.25], Spine1: [1.2, 1, 1.18], Neck: [1.15, 1, 1.12] } },
-  william: { name: "William", skin: 0xcfa183, hair: 0x50342a, stature: 1.1, tint: 0x3e4a60, about: "Scout sniper: dark navy suit, wide jungle hat, face scarf, cloak and bullet belt",
+  william: { name: "William", skin: 0xcfa183, hair: 0x50342a, stature: 1.1, tint: 0x3e4a60, about: "Scout sniper: dark navy suit, face scarf, cloak and bullet belt",
     bones: { LeftArm: [.8, 1, .8], RightArm: [.8, 1, .8], LeftForeArm: [.85, 1, .85], RightForeArm: [.85, 1, .85], LeftUpLeg: [.85, 1, .85], RightUpLeg: [.85, 1, .85], Spine1: [.86, 1, .86], Neck: [.92, 1, .92] } },
   ethan: { name: "Ethan", skin: 0xb07a58, hair: 0x1a1412, stature: 1.03, tint: 0x303236, about: "Night commando: all-black gear, face mask, red night goggles, headset and a knife on his chest",
     bones: { LeftArm: [1.1, 1, 1.1], RightArm: [1.1, 1, 1.1], LeftUpLeg: [1.05, 1, 1.05], RightUpLeg: [1.05, 1, 1.05], Spine1: [1.05, 1, 1.05] } },
@@ -119,6 +119,14 @@ const characters = {
     bones: { Spine1: [1.12, 1, 1.12], LeftArm: [1.1, 1, 1.1], RightArm: [1.1, 1, 1.1] } },
   leo: { name: "Leo", skin: 0x8a5a3c, hair: 0x15100c, stature: 1.06, tint: 0x6f7a4a, about: "Jungle radio man: green camo, red beret, big radio backpack with a tall antenna",
     bones: { LeftArm: [1.05, 1, 1.05], RightArm: [1.05, 1, 1.05] } }
+};
+// Sidekicks: they follow you and shoot at the monsters. Each one has a favorite gun.
+const sidekicks = {
+  amin: { weapon: "m249", damage: 1, every: 1.1, job: "Heavy gunner. Shoots often." },
+  william: { weapon: "sniper", damage: 3, every: 2.6, job: "Sniper. Slow, but hits hard." },
+  ethan: { weapon: "mt7", damage: 1, every: .9, job: "Night commando. Very fast shooter." },
+  kai: { weapon: "vss", damage: 2, every: 1.7, job: "Arctic ranger. Steady shots." },
+  leo: { weapon: "ak", damage: 1, every: 1.2, job: "Radio man. Calls out where the gems are." }
 };
 // Make your own soldier: every choice here can be mixed and matched.
 const designOptions = {
@@ -137,7 +145,7 @@ function applyCustom() {
   hero.name = c.name.trim() || "You";
   hero.tint = 0xe6e1d6; // neutral: the Outfit choice sets the uniform color
   const said = ["back", "chest"].map(k => c[k] !== "none" ? designOptions[k].choices[c[k]][0].toLowerCase() : "").filter(Boolean);
-  hero.about = "Your own soldier: " + said.join(", ");
+  hero.about = said.length ? "Your own soldier, with a " + said.join(" and a ") + "." : "Your own soldier. Pick your name and gear below.";
 }
 const outfits = {
   trail: { cloth: 0x667648, trim: 0xa07c4e },
@@ -216,10 +224,12 @@ const gearItems = {
   tacticalGloves: { slot: "socks", name: "Tactical gloves", need: 1, price: 10, bonus: 1, about: "Hard knuckle guards for a strong grip", color: 0x23251f },
   kneePads: { slot: "socks", name: "Knee & elbow pads", need: 3, price: 25, bonus: 1, about: "Hard pads so you can dive and roll", color: 0x2e3328 }
 };
-const prefs = { graphics: "auto", custom: { ...customDefault }, character: "amin", outfit: "trail", weapon: "netherite", unlocked: 0, coins: 0, owned: ["none"], armor: "none", gear: {}, loadout: { s1: "knife", s2: "glock", s3: "ak", s4: "sniper" }, slot: "s3", mouseAim: true, tanks: 0, cheats: {}, sound: { master: 80, music: 45, guns: 80, monsters: 85, effects: 70, muted: false } };
+const prefs = { graphics: "auto", custom: { ...customDefault }, character: "custom", sidekick: "amin", outfit: "trail", weapon: "netherite", unlocked: 0, coins: 0, owned: ["none"], armor: "none", gear: {}, loadout: { s1: "knife", s2: "glock", s3: "ak", s4: "sniper" }, slot: "s3", mouseAim: true, tanks: 0, cheats: {}, sound: { master: 80, music: 45, guns: 80, monsters: 85, effects: 70, muted: false } };
 try {
   const previous = JSON.parse(localStorage.getItem("mountain-vr-v1")) || {};
-  if (Object.hasOwn(characters, previous.character)) prefs.character = previous.character;
+  // You always play your own soldier. The others are sidekicks now.
+  if (Object.hasOwn(sidekicks, previous.sidekick) || previous.sidekick === "none") prefs.sidekick = previous.sidekick;
+  else if (Object.hasOwn(sidekicks, previous.character)) prefs.sidekick = previous.character;
   if (Object.hasOwn(outfits, previous.outfit)) prefs.outfit = previous.outfit;
   if (previous.loadout && typeof previous.loadout === "object") {
     const newStyle = slotNames.some(slot => slot in previous.loadout);
@@ -1278,10 +1288,7 @@ function heroDetails(person, bone) {
       person.add(cape);
       shoulders.attach(cape);
     }
-    // wide jungle hat and a face scarf
-    const hatCloth = new T.MeshStandardMaterial({ color: 0x4a5236, map: fabricTexture(), roughness: 1 });
-    boneBlob(person, bone, "Head", roundCyl, hatCloth, .22, .012, .22, .15, 0);
-    boneBlob(person, bone, "Head", roundCyl, hatCloth, .12, .09, .12, .2, 0);
+    // face scarf (no hat)
     boneBlob(person, bone, "Head", smooth, new T.MeshStandardMaterial({ color: 0x23282e, map: fabricTexture(), roughness: 1 }), .11, .07, .1, -.07, -.03);
     // goggles on the forehead
     for (const x of [-.04, .04]) boneBlob(person, bone, "Head", roundCyl, new T.MeshStandardMaterial({ color: 0x223040, metalness: .5, roughness: .1, emissive: 0x0a1a28 }), .03, .02, .03, .09, -.1, x)?.rotation.set(Math.PI / 2, 0, 0);
@@ -1337,6 +1344,9 @@ function loadSoldier() {
       if (phase !== "lobby" && player) {
         player.root.removeFromParent();
         player = avatar(world);
+        buddy?.body.root.removeFromParent();
+        buddy?.line.removeFromParent();
+        makeBuddy();
         updateCamera();
       }
     }, error => console.warn("Soldier model failed", error));
@@ -1408,6 +1418,98 @@ function avatar(parent) {
   person.scale.setScalar(identity.stature);
   person.traverse(item => { if (item.isMesh) item.castShadow = true; });
   return { root: person, legs, arms };
+}
+
+function sidekickBody(parent, key) {
+  const saved = { character: prefs.character, weapon: prefs.weapon, gear: prefs.gear, armor: prefs.armor };
+  Object.assign(prefs, { character: key, weapon: sidekicks[key].weapon, gear: {}, armor: "none" });
+  try { return avatar(parent); } finally { Object.assign(prefs, saved); }
+}
+let buddy = null, buddyDisplay = null;
+function makeBuddy() {
+  buddy = null;
+  if (!Object.hasOwn(sidekicks, prefs.sidekick)) return;
+  const body = sidekickBody(world, prefs.sidekick);
+  // start just behind you, in a spot that isn't inside a wall
+  let x = position.x, z = position.z;
+  for (const back of [3.5, 3, 2.5, 2, 1.5, 0]) {
+    const tx = position.x + Math.sin(yaw) * back, tz = position.z + Math.cos(yaw) * back;
+    if (canStand(tx, tz, .3)) { x = tx; z = tz; break; }
+  }
+  body.root.position.set(x, 0, z);
+  const flash = new T.PointLight(0xffb060, 0, 6);
+  body.root.add(flash);
+  flash.position.set(0, 1.5, -.7);
+  const line = new T.Mesh(new T.CylinderGeometry(.012, .012, 1, 5), new T.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: .7 }));
+  line.visible = false;
+  world.add(line);
+  buddy = { key: prefs.sidekick, body, flash, line, reload: 1.5, facing: yaw, shots: 0 };
+}
+// The sidekick walks behind you and shoots monsters it can see.
+function updateBuddy(dt) {
+  if (!buddy) return;
+  const root = buddy.body.root;
+  // stay a few steps back and a little to the side, never right on top of you
+  let spot = null;
+  for (const [back, side] of [[3.5, 1.6], [3.5, 0], [3.5, -1.6], [2.8, 0], [2.2, 0]]) {
+    const x = position.x + Math.sin(yaw) * back + Math.cos(yaw) * side, z = position.z + Math.cos(yaw) * back - Math.sin(yaw) * side;
+    if (canStand(x, z, .3) && clearLine(position.x, position.z, x, z)) { spot = { x, z }; break; }
+  }
+  const fromYou = Math.hypot(root.position.x - position.x, root.position.z - position.z);
+  // in a tight tunnel: just hang back where you are, unless you walk away
+  if (!spot) {
+    const ax = fromYou > .01 ? (root.position.x - position.x) / fromYou : Math.sin(yaw), az = fromYou > .01 ? (root.position.z - position.z) / fromYou : Math.cos(yaw);
+    spot = { x: position.x + ax * 2.5, z: position.z + az * 2.5 };
+  }
+  const dx = spot.x - root.position.x, dz = spot.z - root.position.z, far = Math.hypot(dx, dz);
+  let moving = false;
+  if (fromYou > 14 || !clearLine(root.position.x, root.position.z, position.x, position.z) && fromYou > 6) {
+    // lost behind a wall: catch up
+    if (canStand(spot.x, spot.z, .3)) root.position.set(spot.x, 0, spot.z);
+    else root.position.set(position.x, 0, position.z);
+  } else if (far > .6) {
+    const speed = Math.min(far * 3, 6.5) * dt;
+    const nx = root.position.x + dx / far * speed, nz = root.position.z + dz / far * speed;
+    if (canStand(nx, root.position.z, .26)) root.position.x = nx;
+    if (canStand(root.position.x, nz, .26)) root.position.z = nz;
+    moving = true;
+    buddy.facing = Math.atan2(-dx, -dz);
+  }
+  // pick a target: a nearby little monster first, then the boss
+  const me = root.position;
+  let target = null, isMinion = null;
+  for (const minion of enemy.minionList || []) {
+    if (!minion.alive || !minion.body.visible) continue;
+    const p = minion.body.getWorldPosition(tempVector);
+    if (Math.hypot(p.x - me.x, p.z - me.z) < 10 && clearLine(me.x, me.z, p.x, p.z)) { target = p.clone(); isMinion = minion; break; }
+  }
+  const boss = enemy.root.position;
+  if (!target && enemy.hp > 0 && !enemy.dormant && Math.hypot(boss.x - me.x, boss.z - me.z) < 15 && clearLine(me.x, me.z, boss.x, boss.z)) target = boss.clone();
+  if (target) buddy.facing = Math.atan2(me.x - target.x, me.z - target.z);
+  let turn = buddy.facing - root.rotation.y;
+  turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+  root.rotation.y += turn * Math.min(1, dt * 8);
+  buddy.reload -= dt;
+  buddy.flash.intensity = Math.max(0, buddy.flash.intensity - dt * 120);
+  buddy.lineTime = Math.max(0, (buddy.lineTime || 0) - dt);
+  buddy.line.visible = buddy.lineTime > 0;
+  animateSoldier(buddy.body, dt, moving);
+  if (!target || buddy.reload > 0 || Math.abs(turn) > .5) return;
+  // fire!
+  const kit = sidekicks[buddy.key];
+  buddy.reload = kit.every * (.85 + Math.random() * .3);
+  buddy.shots++;
+  buddy.flash.intensity = 30;
+  const from = new T.Vector3(me.x, 1.45, me.z), to = new T.Vector3(target.x, isMinion ? .5 : 1.6, target.z);
+  buddy.line.position.copy(from).lerp(to, .5);
+  buddy.line.quaternion.setFromUnitVectors(upAxis, to.clone().sub(from).normalize());
+  buddy.line.scale.y = from.distanceTo(to);
+  buddy.lineTime = .06;
+  gunSound(weapons[kit.weapon]);
+  if (isMinion) { killMinion(isMinion); return; }
+  if (enemy.hp <= kit.damage) { hurtBoss(kit.damage); return; }
+  enemy.hp -= kit.damage;
+  updateHud();
 }
 
 const world = group(scene);
@@ -1551,6 +1653,58 @@ function torch(parent, x, y, z, light = false, purple = false) {
   mesh(item, roundCyl, darkSteel, 0, -.1, 0, .06, .05, .06);
   if (light) item.add(new T.PointLight(purple ? 0xa64dff : 0xffa355, purple ? 16 : 18, 10, 1.65));
   return item;
+}
+// Torches never float: on a tall wall they sit in an iron holder bolted to the stone,
+// otherwise they stand on a pole with rocks piled around its foot.
+let pendingTorches = [];
+function standingTorch(parent, x, z, purple) {
+  const item = torch(parent, x, 1.6, z, true, purple);
+  mesh(parent, cylinder, walnut, x, .57, z, .045, 1.16, .045).castShadow = true;
+  for (let i = 0; i < 5; i++) {
+    const a = i / 5 * Math.PI * 2;
+    mesh(parent, smooth, darkRock, x + Math.cos(a) * .12, .05, z + Math.sin(a) * .12, .09, .07, .08).rotation.y = a;
+  }
+  return item;
+}
+function placeTorch(x, z, col, row, purple, wallsTooLow, ox = 0, oz = 0) {
+  const wall = wallsTooLow ? null : [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([dx, dz]) => map[row + dz]?.[col + dx] === "#");
+  if (!wall) return standingTorch(world, x + ox, z + oz, purple);
+  const [dx, dz] = wall;
+  const along = dz ? ox : oz; // slide along the wall, never away from it
+  const holder = group(world, x + dx * 1.3 + (dz ? along : 0), 0, z + dz * 1.3 + (dx ? along : 0));
+  const item = torch(holder, 0, 1.75, 0, true, purple);
+  // iron arm from the wall to the torch, a ring around the handle and a plate on the wall
+  const arm = mesh(holder, roundCyl, darkSteel, dx * .13, 1.64, dz * .13, .02, .27, .02);
+  arm.rotation.set(dz ? Math.PI / 2 : 0, 0, dx ? Math.PI / 2 : 0);
+  mesh(holder, roundCyl, darkSteel, 0, 1.64, 0, .055, .04, .055);
+  mesh(holder, roundBox(), darkSteel, dx * .25, 1.64, dz * .25, dx ? .02 : .06, .1, dz ? .02 : .06).castShadow = true;
+  pendingTorches.push({ holder, item, dx, dz, purple });
+  return item;
+}
+// After the level is built: slide each wall torch right up to the real rock or brick face.
+// If there is no wall surface behind it (a gap between rocks), it stands on a pole instead.
+function settleTorches() {
+  world.updateMatrixWorld(true);
+  const ray = new T.Raycaster();
+  ray.camera = camera;
+  const skip = new Set(pendingTorches.map(t => t.holder));
+  const targets = world.children.filter(child => !skip.has(child) && child !== enemy?.root && !embers.includes(child));
+  for (const t of pendingTorches) {
+    const p = t.holder.position, dir = new T.Vector3(t.dx, 0, t.dz);
+    ray.set(new T.Vector3(p.x - t.dx * .5, 1.64, p.z - t.dz * .5), dir);
+    ray.far = 1.6;
+    const hit = ray.intersectObjects(targets, true).find(h => h.object.isMesh && !h.object.material?.transparent);
+    if (hit) {
+      p.x = hit.point.x - t.dx * .25;
+      p.z = hit.point.z - t.dz * .25;
+    } else {
+      // no wall here: swap the holder for a standing torch
+      t.holder.removeFromParent();
+      const item = standingTorch(world, p.x - t.dx * .3, p.z - t.dz * .3, t.purple);
+      embers[embers.indexOf(t.item)] = item;
+    }
+  }
+  pendingTorches = [];
 }
 function paintedTexture(width, height, paint, repeat = 1) {
   const surface = document.createElement("canvas");
@@ -2920,21 +3074,95 @@ function gunshot({ crack = .9, crackHz = 2000, crackLen = .014, blast = 1, blast
     source.stop(t + .06);
   }
 }
+// Each gun shot is drawn sample by sample, like a real recording:
+// 1. supersonic CRACK of the bullet (rifles), 2. the muzzle BANG (a sharp pressure wave),
+// 3. the BARK of hot gas, 4. a deep BOOM that drops in pitch, 5. a low RUMBLE rolling away.
+// Every gun type keeps 4 slightly different shots so fast firing never sounds like a loop.
+const shotBank = {};
+function renderShot(a, p) {
+  const sr = a.sampleRate, n = Math.floor(sr * p.len);
+  const buffer = a.createBuffer(1, n, sr), d = buffer.getChannelData(0);
+  const v = () => .88 + Math.random() * .24;
+  const bang = p.bang * v(), boomHz = p.boomHz * v(), boomTau = p.boomTau * v(), barkTau = p.barkTau * v();
+  const start = p.crack ? .0016 : 0; // muzzle bang comes just after the bullet's crack
+  let lp = 0, lp2 = 0, rum = 0, phase = 0, hpIn = 0, hpOut = 0, peak = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / sr;
+    let x = 0;
+    // 1. bullet crack: a tiny, very sharp N-shaped wave
+    if (p.crack && t < .0005) x += .85 * (t < .00002 ? t / .00002 : 1 - 2 * (t / .0005));
+    // 2. muzzle bang: jumps up, then sucks down below zero, then settles
+    const m = t - start;
+    if (m >= 0) {
+      if (m < .00008) x += m / .00008;
+      else if (m < bang) x += 1 - 1.7 * (m / bang);
+      else if (m < bang * 1.8) x += -.7 * (1 - (m - bang) / (bang * .8));
+      const white = Math.random() * 2 - 1;
+      // 3. bark: bright gas noise that gets darker as it fades
+      const cut = Math.min(.95, (p.barkHz * Math.exp(-m / .025) + 500) * 2 * Math.PI / sr);
+      lp += (white - lp) * cut;
+      lp2 += (lp - lp2) * cut;
+      x += .95 * lp2 * Math.exp(-m / barkTau) * Math.min(1, m / .0004) * 2.2;
+      // 4. boom: a low thump that drops in pitch
+      phase += 2 * Math.PI * boomHz * (.45 + .55 * Math.exp(-m / .035)) / sr;
+      x += p.boom * Math.sin(phase) * Math.exp(-m / boomTau) * Math.min(1, m / .0015);
+      // 5. rumble: very low noise rolling away
+      rum += (white - rum) * (230 * 2 * Math.PI / sr);
+      x += p.rumble * 3 * rum * Math.exp(-m / (p.len * .28)) * Math.min(1, m / .01);
+    }
+    // loud like a real recording: squash the peaks
+    x = Math.tanh(x * p.drive) / Math.tanh(p.drive);
+    // take out any slow drift (a 25 Hz high-pass)
+    const y = x - hpIn + .9967 * hpOut;
+    hpIn = x; hpOut = y;
+    d[i] = y;
+    peak = Math.max(peak, Math.abs(y));
+  }
+  for (let i = 0; i < n; i++) d[i] *= .95 / peak;
+  return buffer;
+}
+const shotTypes = {
+  pistol: { bang: .0011, boomHz: 150, boomTau: .045, barkHz: 5200, barkTau: .022, boom: .55, rumble: .25, len: .55, drive: 2.2, room: .5, mech: [[.028, 4200, .2], [.05, 2600, .14]] },
+  bigPistol: { bang: .0017, boomHz: 115, boomTau: .075, barkHz: 4200, barkTau: .035, boom: .8, rumble: .35, len: .8, drive: 2.6, room: .7, mech: [[.04, 3600, .25], [.07, 2200, .18]] },
+  smg: { bang: .0009, boomHz: 165, boomTau: .03, barkHz: 5600, barkTau: .016, boom: .45, rumble: .18, len: .4, drive: 2.2, room: .35, mech: [[.018, 5200, .1]] },
+  ar: { bang: .0012, crack: true, boomHz: 125, boomTau: .055, barkHz: 4800, barkTau: .026, boom: .65, rumble: .3, len: .75, drive: 2.5, room: .55, mech: [[.035, 3800, .12]] },
+  ak: { bang: .0015, crack: true, boomHz: 105, boomTau: .07, barkHz: 3900, barkTau: .035, boom: .8, rumble: .35, len: .85, drive: 2.8, room: .6, mech: [[.04, 3100, .14]] },
+  heavy: { bang: .0014, crack: true, boomHz: 100, boomTau: .06, barkHz: 4200, barkTau: .028, boom: .75, rumble: .32, len: .7, drive: 2.8, room: .5, mech: [[.025, 2900, .1]] },
+  shotgun: { bang: .0026, boomHz: 78, boomTau: .12, barkHz: 3000, barkTau: .055, boom: 1, rumble: .5, len: 1.2, drive: 3, room: .9 },
+  sniper: { bang: .0021, crack: true, boomHz: 68, boomTau: .15, barkHz: 3600, barkTau: .065, boom: 1, rumble: .55, len: 1.5, drive: 3.2, room: 1 }
+};
+function playShot(type) {
+  const a = sound();
+  if (!a) return;
+  const p = shotTypes[type];
+  if (!shotBank[type]) shotBank[type] = Array.from({ length: 4 }, () => renderShot(a, p));
+  const source = a.createBufferSource();
+  source.buffer = shotBank[type][Math.floor(Math.random() * 4)];
+  source.playbackRate.value = .97 + Math.random() * .06;
+  const out = a.createGain();
+  out.gain.value = .85;
+  source.connect(out).connect(bus.guns);
+  const send = a.createGain();
+  send.gain.value = p.room;
+  out.connect(send).connect(bus.room);
+  source.start(a.currentTime + .002);
+  for (const [delay, hz, level] of p.mech || []) burst("effects", { freq: hz, type: "bandpass", q: 9, peak: level, length: .035, delay });
+}
 const gunSounds = {
-  pistol: () => gunshot({ crack: .8, crackHz: 1800, blastHz: 4200, blastLen: .1, punch: .45, punchHz: 160, punchLen: .06, mech: [[.028, 4200, .25], [.05, 2600, .18]], room: .5 }),
-  bigPistol: () => gunshot({ crack: 1, crackHz: 1500, blast: 1.15, blastHz: 3000, blastLen: .19, punch: .8, punchHz: 115, punchLen: .11, mech: [[.04, 3600, .3], [.07, 2200, .22]], room: .75, drive: 4 }),
-  smg: () => gunshot({ crack: .6, crackHz: 2400, blast: .75, blastHz: 5000, blastLen: .065, punch: .32, punchHz: 170, punchLen: .045, mech: [[.018, 5200, .12]], room: .38 }),
-  ar: () => gunshot({ crack: 1, crackHz: 2600, crackLen: .016, blast: 1, blastHz: 3600, blastLen: .13, punch: .6, punchHz: 125, punchLen: .07, mech: [[.035, 3800, .14]], room: .6 }),
-  ak: () => gunshot({ crack: .95, crackHz: 2200, crackLen: .016, blast: 1.1, blastHz: 2800, blastLen: .16, punch: .7, punchHz: 108, punchLen: .09, mech: [[.04, 3100, .16]], room: .65, drive: 3.6 }),
-  heavy: () => gunshot({ crack: .85, crackHz: 2300, blast: 1, blastHz: 3000, blastLen: .1, punch: .65, punchHz: 100, punchLen: .07, mech: [[.025, 2900, .12]], room: .5, drive: 3.6 }),
+  pistol: () => playShot("pistol"),
+  bigPistol: () => playShot("bigPistol"),
+  smg: () => playShot("smg"),
+  ar: () => playShot("ar"),
+  ak: () => playShot("ak"),
+  heavy: () => playShot("heavy"),
   shotgun: () => {
-    gunshot({ crack: .75, crackHz: 1200, crackLen: .02, blast: 1.25, blastHz: 2100, blastLen: .3, punch: 1, punchHz: 85, punchLen: .17, room: .95, drive: 4.2 });
+    playShot("shotgun");
     // pump: shell out, slide back in
     burst("effects", { freq: 1100, type: "bandpass", q: 5, peak: .3, length: .07, delay: .38 });
     burst("effects", { freq: 2400, type: "bandpass", q: 7, peak: .32, length: .05, delay: .52 });
   },
   sniper: () => {
-    gunshot({ crack: 1.25, crackHz: 3000, crackLen: .022, blast: 1.25, blastHz: 3000, blastLen: .34, punch: 1, punchHz: 75, punchLen: .2, room: 1.1, drive: 4.5 });
+    playShot("sniper");
     // bolt: up, back, forward, down
     [[.5, 1900], [.6, 1300], [.74, 1500], [.83, 2300]].forEach(([delay, freq]) => burst("effects", { freq, type: "bandpass", q: 6, peak: .26, length: .045, delay }));
   },
@@ -3421,13 +3649,13 @@ function buildCave(spec) {
     if (value === "." && theme !== "cliffs" && wallTorches < (brick ? 4 : 3) && random() < (brick ? .12 : .07)) {
       const wall = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([dx, dz]) => map[row + dz]?.[col + dx] === "#");
       if (wall) {
-        embers.push(torch(world, x + wall[0] * 1.2, 1.7, z + wall[1] * 1.2, true, brick));
+        embers.push(placeTorch(x, z, col, row, brick, theme === "trail"));
         wallTorches++;
       }
     }
     if (value === "P") {
       spawn = [x, z, map[row][col + 1] !== "#" ? -Math.PI / 2 : Math.PI];
-      embers.push(torch(world, x + .98, 1.71, z - 1.08, true, brick));
+      embers.push(placeTorch(x, z, col, row, brick, theme === "trail", .98, -1.08));
     }
     if (value === "D") makeDiamond(x, z);
     if (value === "E") gate = buildGate(x, z, col, row);
@@ -3494,7 +3722,9 @@ function buildCave(spec) {
     enemy.dormant = true;
     enemy.root.visible = false;
   }
-  embers.push(torch(world, foe[0] + .75, 1.75, foe[1] + 1.2, true, brick));
+  const foeCol = Math.round((foe[0] - at(0, 0)[0]) / cell), foeRow = Math.round((foe[1] - at(0, 0)[1]) / cell);
+  embers.push(placeTorch(foe[0], foe[1], foeCol, foeRow, brick, spec.theme === "trail", .75, 1.2));
+  settleTorches();
   return spawn;
 }
 // Each cave level gets its own color: crystal purple, deep-lake blue or glowing lava.
@@ -4325,12 +4555,14 @@ addEventListener("keydown", event => {
 showScreen("home");
 function updateGear() {
   applyCustom();
-  $("heroAbout").textContent = characters[prefs.character].about;
-  $("designer").hidden = prefs.character !== "custom";
-  $("customButton").textContent = "✏️ " + (prefs.custom.name.trim() || "Make your own");
+  prefs.character = "custom";
+  $("heroAbout").textContent = characters.custom.about;
+  $("designer").hidden = false;
+  $("sidekickAbout").textContent = prefs.sidekick === "none" ? "No sidekick. You go alone!"
+    : characters[prefs.sidekick].name + ": " + sidekicks[prefs.sidekick].job + " " + characters[prefs.sidekick].about + ".";
   for (const chip of document.querySelectorAll("[data-design]")) chip.setAttribute("aria-pressed", prefs.custom[chip.dataset.design] === chip.dataset.value);
-  for (const button of document.querySelectorAll("[data-character], [data-outfit]")) {
-    const key = button.dataset.character ? "character" : "outfit";
+  for (const button of document.querySelectorAll("[data-sidekick], [data-outfit]")) {
+    const key = button.dataset.sidekick ? "sidekick" : "outfit";
     button.setAttribute("aria-pressed", button.dataset[key] === prefs[key]);
   }
   $("weapons").value = prefs.weapon;
@@ -4338,6 +4570,8 @@ function updateGear() {
   $("weaponInfo").textContent = spec.use + " · " + spec.damage + " damage per hit";
   display?.root.removeFromParent();
   display = avatar(stage);
+  buddyDisplay?.root.removeFromParent();
+  buddyDisplay = Object.hasOwn(sidekicks, prefs.sidekick) ? sidekickBody(stage, prefs.sidekick) : null;
   updateShop();
   save();
 }
@@ -4379,7 +4613,6 @@ $("heroName").value = prefs.custom.name;
 $("heroName").addEventListener("input", event => {
   prefs.custom.name = event.target.value.replace(/[<>]/g, "").slice(0, 14);
   applyCustom();
-  $("customButton").textContent = "✏️ " + (prefs.custom.name.trim() || "Make your own");
   $("heroAbout").textContent = characters.custom.about;
   save();
 });
@@ -4407,9 +4640,9 @@ for (const [key, option] of Object.entries(designOptions)) {
   row.append(label, chips);
   $("designParts").append(row);
 }
-for (const button of document.querySelectorAll("[data-character], [data-outfit]")) {
+for (const button of document.querySelectorAll("[data-sidekick], [data-outfit]")) {
   button.addEventListener("click", () => {
-    const key = button.dataset.character ? "character" : "outfit";
+    const key = button.dataset.sidekick ? "sidekick" : "outfit";
     prefs[key] = button.dataset[key];
     updateGear();
   });
@@ -4497,6 +4730,7 @@ function play(index) {
   zoom = 2.5;
   updateCameraButton();
   player = avatar(world);
+  makeBuddy();
   ammoBank = {};
   equipHands();
   tell(enemy.dormant ? "Find all " + crystals.length + " " + gemPlural() + ". Then the Crystal Knight will awaken."
@@ -6084,6 +6318,11 @@ function frame(timestamp) {
     display.root.rotation.y = wardrobeAngle;
     display.root.position.y = display.soldier ? 0 : .014 * Math.sin(time * 2);
     animateSoldier(display, dt, false);
+    if (buddyDisplay) {
+      buddyDisplay.root.position.set(1.15, 0, .7);
+      buddyDisplay.root.rotation.y = wardrobeAngle - .35;
+      animateSoldier(buddyDisplay, dt, false);
+    }
     for (const [index, [glimmer, base]] of stageGlimmers.entries()) {
       glimmer.position.y = base + .18 * Math.sin(time * .7 + index);
     }
@@ -6109,6 +6348,7 @@ function frame(timestamp) {
       // hold to keep firing: only machine guns, submachine guns and assault rifles are automatic
       if (!renderer.xr.isPresenting && (input.has("fire") || attackHeld) && autoGuns.has(prefs.weapon)) attack();
       tickMonster(dt);
+      updateBuddy(dt);
       if (tank) updateTank(dt);
       updateBlasts(dt);
       const step = forward || sideways ? Math.sin(time * 11) * .42 : 0;
